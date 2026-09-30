@@ -1,58 +1,116 @@
-# Vue Dashboard Template
+# Andon Monitoring System & OEE: Frontend
 
-[![Nuxt UI](https://img.shields.io/badge/Made%20with-Nuxt%20UI-00DC82?logo=nuxt&labelColor=020420)](https://ui.nuxt.com)
+Starter repo frontend untuk **Bootcamp STECHOQ × UNU**. Repo ini berisi kerangka aplikasi dan contoh pola. Fitur project dibangun sendiri oleh tiap tim.
 
-Get started with the Vite + Vue dashboard template with multiple pages, collapsible sidebar, keyboard shortcuts, light & dark mode, command palette and more, powered by [Nuxt UI](https://ui.nuxt.com).
+Dibangun di atas template [nuxt-ui-templates/dashboard-vue](https://github.com/nuxt-ui-templates/dashboard-vue) (commit `9bc2271`, lisensi MIT, lihat [LICENSE](LICENSE)).
 
-- [Live demo](https://dashboard-vue-template.nuxt.dev)
-- [Documentation](https://ui.nuxt.com/docs/getting-started/installation/vue)
+## Kebutuhan
 
-<a href="https://dashboard-vue-template.nuxt.dev/" target="_blank">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://ui.nuxt.com/assets/templates/vue/dashboard-dark.png">
-    <source media="(prefers-color-scheme: light)" srcset="https://ui.nuxt.com/assets/templates/vue/dashboard-light.png">
-    <img alt="Vue Dashboard Template" src="https://ui.nuxt.com/assets/templates/vue/dashboard-light.png">
-  </picture>
-</a>
+- **Node.js 22.13** atau lebih baru (cek dengan `node -v`)
+- **pnpm** (cek dengan `pnpm -v`; pasang dengan `npm install -g pnpm` atau `corepack enable`)
+- Editor yang disarankan: VS Code dengan ekstensi **Vue (Official)**
 
-> The dashboard template for Nuxt is on https://github.com/nuxt-ui-templates/dashboard.
-
-## Quick Start
-
-```bash [Terminal]
-npm create nuxt@latest -- --no-modules -t ui-vue/dashboard
-```
-
-## Deploy your own
-
-[![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-name=dashboard-vue&repository-url=https%3A%2F%2Fgithub.com%2Fnuxt-ui-templates%2Fdashboard-vue&demo-image=https%3A%2F%2Fui.nuxt.com%2Fassets%2Ftemplates%2Fvue%2Fdashboard-dark.png&demo-url=https%3A%2F%2Fdashboard-vue-template.nuxt.dev%2F&demo-title=Vue%20Dashboard%20Template&demo-description=A%20dashboard%20template%20with%20multi-column%20layout%20for%20building%20sophisticated%20admin%20interfaces.)
-
-## Setup
-
-Make sure to install the dependencies:
+## Menjalankan
 
 ```bash
+# 1. Pasang dependensi (cukup sekali, atau setiap package.json berubah)
 pnpm install
-```
 
-## Development Server
+# 2. Salin pengaturan lingkungan
+cp .env.example .env
 
-Start the development server on `http://localhost:5173`:
+# 3. Terminal pertama: jalankan API tiruan (json-server) di http://localhost:3000
+pnpm mock
 
-```bash
+# 4. Terminal kedua: jalankan aplikasi di http://localhost:5173
 pnpm dev
 ```
 
-## Production
+Perintah lain:
 
-Build the application for production:
+| Perintah | Kegunaan |
+| --- | --- |
+| `pnpm lint` | Memeriksa gaya penulisan kode |
+| `pnpm typecheck` | Memeriksa tipe berkas TypeScript bawaan template |
+| `pnpm build` | Membuat hasil build produksi di folder `dist/` |
 
-```bash
-pnpm build
+## API tiruan (json-server)
+
+`pnpm mock` menjalankan [json-server 0.17.4](https://github.com/typicode/json-server/tree/v0.17.4) dengan data dari `mock/db.json`. Setiap koleksi di berkas itu otomatis menjadi endpoint REST. Alamatnya diawali `/api/v1`, sama dengan BE yang dibangun di kelas backend (`mock/routes.json` yang mengatur awalan ini):
+
+```
+GET    /api/v1/machines          daftar mesin
+GET    /api/v1/machines/1        detail mesin id 1
+GET    /api/v1/machines?q=MC-01  pencarian teks
+POST   /api/v1/machines          tambah mesin (body JSON)
+PATCH  /api/v1/machines/1        ubah sebagian field
+DELETE /api/v1/machines/1        hapus
 ```
 
-Locally preview production build:
+Nama field mengikuti model BE: `camelCase`, dengan `isActive` untuk status aktif (misalnya `{ "code": "MC-01", "name": "Press 01", "line": "Line A", "isActive": true }`).
 
-```bash
-pnpm preview
+Perubahan lewat POST, PATCH, dan DELETE langsung tersimpan ke `mock/db.json`. Kembalikan dengan `git checkout mock/db.json` bila datanya berantakan.
+
+Dari kode, panggil API lewat instance Axios di `src/api/client.js`. Awalan `/api/v1` sudah ada di `baseURL`, jadi cukup tulis nama koleksinya:
+
+```js
+import client from '../api/client'
+
+const { data } = await client.get('/machines')
+// data = [{ id: 1, code: 'MC-01', ... }, ...]
 ```
+
+> **Catatan untuk P05.** Di versi ini json-server mengembalikan array atau objek apa adanya. BE sungguhan (dan API tiruan di versi project) membungkus setiap respons dalam amplop `{ "data": ..., "meta": ... }`, sehingga daftar mesin ada di `response.data.data`, bukan `response.data`. Versi project sudah menyediakan fungsi di `src/api/` yang membuka amplop itu, jadi halaman tetap menerima datanya langsung.
+
+## Peta folder
+
+```
+src/
+  api/          pemanggilan API; client.js berisi satu instance Axios
+  assets/css/   CSS global (Tailwind CSS v4 + Nuxt UI)
+  components/   komponen yang dipakai di banyak halaman
+  layouts/      kerangka halaman; default.vue = sidebar + konten
+  pages/        setiap berkas menjadi satu rute (routing berbasis berkas)
+  App.vue       komponen akar
+  main.ts       titik masuk: router, Pinia, Nuxt UI
+mock/
+  db.json       data API tiruan
+  routes.json   awalan /api/v1 agar alamat sama dengan BE
+docs/
+  referensi-template/  komponen template yang disimpan sebagai bahan acuan
+public/         berkas statis (logo, favicon)
+```
+
+Beberapa hal yang perlu diketahui:
+
+- **Rute dari berkas.** `src/pages/index.vue` menjadi `/`, `src/pages/machines/index.vue` menjadi `/machines`, dan `src/pages/machines/[code].vue` menjadi `/machines/MC-01`.
+- **Layout.** Semua halaman memakai `layouts/default.vue`. Layout lain dipilih dari dalam halaman dengan `definePage({ meta: { layout: 'nama-layout' } })`.
+- **Komponen Nuxt UI** (`UButton`, `UTable`, `UForm`, dan lainnya) serta `useToast()` bisa langsung dipakai tanpa `import`. Dokumentasinya ada di [ui.nuxt.com](https://ui.nuxt.com/docs/components).
+- **Bahasa.** Berkas bawaan template ditulis dalam TypeScript. Berkas baru ditulis dalam **JavaScript**: `.js` dan `<script setup>` tanpa `lang="ts"`.
+- **Pinia** sudah terpasang. Buat store baru di `src/stores/`.
+
+## Vue DevTools
+
+Vue DevTools sudah terpasang sebagai plugin Vite, jadi tidak perlu ekstensi browser. Saat `pnpm dev` berjalan:
+
+- klik tombol kecil mengambang di bagian bawah tengah halaman, atau
+- tekan **Alt+Shift+D** (di macOS **Option+Shift+D**).
+
+Dari DevTools, kamu bisa memeriksa komponen dan props, state Pinia, rute aktif, dan timeline event. DevTools tidak ikut ke hasil `pnpm build`.
+
+## Aturan commit
+
+Pesan commit memakai format [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) dengan deskripsi berbahasa Indonesia:
+
+```
+<tipe>(<cakupan opsional>): <deskripsi singkat>
+
+feat(machines): tambah halaman daftar mesin
+fix(auth): perbaiki redirect setelah login
+docs: lengkapi README
+chore: pasang json-server 0.17.4
+```
+
+Tipe yang umum dipakai: `feat` (fitur baru), `fix` (perbaikan bug), `docs` (dokumentasi), `refactor` (ubah struktur tanpa ubah perilaku), `style` (format kode), `test`, dan `chore` (dependensi atau konfigurasi).
+
+Satu commit berisi satu perubahan utuh. Jangan menggabungkan fitur berbeda dalam satu commit.
