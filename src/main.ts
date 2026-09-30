@@ -6,6 +6,7 @@ import { createRouter, createWebHistory } from 'vue-router'
 import { routes, handleHotUpdate } from 'vue-router/auto-routes'
 import { setupLayouts } from 'virtual:generated-layouts'
 import { createHead } from '@unhead/vue/client'
+import { createPinia } from 'pinia'
 import ui from '@nuxt/ui/vue-plugin'
 
 import App from './App.vue'
@@ -19,6 +20,7 @@ const router = createRouter({
 })
 
 app.use(head)
+app.use(createPinia())
 app.use(router)
 app.use(ui)
 
