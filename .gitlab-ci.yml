@@ -1,0 +1,19 @@
+# Pemeriksaan otomatis untuk setiap push dan merge request
+image: node:22
+
+cache:
+  key:
+    files:
+      - pnpm-lock.yaml
+  paths:
+    - .pnpm-store
+
+check:
+  before_script:
+    - corepack enable
+    - pnpm config set store-dir .pnpm-store
+    - pnpm install --frozen-lockfile
+  script:
+    - pnpm lint
+    - pnpm build
+    - pnpm typecheck
