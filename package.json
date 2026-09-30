@@ -8,7 +8,7 @@
     "preview": "vite preview",
     "lint": "eslint src",
     "typecheck": "vue-tsc -p ./tsconfig.app.json",
-    "mock": "json-server --watch mock/db.json --port 3000"
+    "mock": "json-server --watch mock/db.json --routes mock/routes.json --port 3000"
   },
   "dependencies": {
     "@internationalized/date": "^3.12.4",

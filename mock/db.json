@@ -1,0 +1,12 @@
+{
+  "machines": [
+    { "id": 1, "code": "MC-01", "name": "Press 01", "line": "Line A", "isActive": true },
+    { "id": 2, "code": "MC-02", "name": "Press 02", "line": "Line A", "isActive": true },
+    { "id": 3, "code": "MC-03", "name": "Press 03", "line": "Line B", "isActive": false }
+  ],
+  "items": [
+    { "id": 1, "partNumber": "P-001", "partName": "Cover A", "plannedCtSec": 30, "isActive": true },
+    { "id": 2, "partNumber": "P-002", "partName": "Housing Saklar", "plannedCtSec": 45, "isActive": true },
+    { "id": 3, "partNumber": "P-003", "partName": "Gear Printer", "plannedCtSec": 60, "isActive": false }
+  ]
+}

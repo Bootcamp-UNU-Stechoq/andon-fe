@@ -40,7 +40,7 @@ const steps = [
             Penjelasan tiap folder ada di bagian <strong>Peta folder</strong> pada berkas <code>README.md</code> di akar repo.
           </p>
           <p class="text-muted">
-            API tiruan berjalan di <code>http://localhost:3000</code>. Coba buka <code>http://localhost:3000/machines</code> di browser.
+            API tiruan berjalan di <code>http://localhost:3000</code>. Coba buka <code>http://localhost:3000/api/v1/machines</code> di browser.
           </p>
         </UPageCard>
       </div>
