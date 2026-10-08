@@ -30,7 +30,7 @@ Repo ini mengikuti brief yang **diperbarui 8 Oktober 2026**: kontrak API, realti
    - `@date-fns/tz` (disebut di brief), untuk zona WIB.
    - `socket.io` (dev), untuk Socket.IO tiruan.
    - Vitest berjalan di lingkungan `node` tanpa jsdom atau happy-dom. `localStorage` dan server ditiru dengan objek biasa.
-8. **Versi yang terpasang** (diperbarui 1 Okt 2026, pnpm 12.8.1): pinia 4.0.3, axios 1.20.0, echarts 6.1.0, vue-echarts 8.3.1, socket.io-client 4.8.4, xlsx 0.20.3 (CDN SheetJS), json-server 0.17.4, vite-plugin-vue-devtools 8.2.1, vitest 5.0.2, concurrently 10.0.5, @unhead/vue 3.4.2, typescript-eslint 8.71.0.
+8. **Versi yang terpasang** (diperbarui 8 Okt 2026, pnpm 12.9.1): pinia 4.0.3, axios 1.20.0, echarts 6.1.0, vue-echarts 8.3.1, socket.io-client 4.8.4, xlsx 0.20.3 (CDN SheetJS), json-server 0.17.4, vite-plugin-vue-devtools 8.2.1, vitest 5.0.3, concurrently 10.0.5, @unhead/vue 3.4.2, typescript-eslint 8.71.1.
 9. **Peringatan peer dependency** `vite-plugin-vue-layouts` (meminta vite ≤ 5 dan vue-router 4) sudah ada sejak template dan tidak berdampak.
 10. **`build.chunkSizeWarningLimit: 800`.** ECharts yang diimpor on-demand tetap sekitar 650 kB sebelum gzip (225 kB gzip), dan hanya dimuat di halaman grafik.
 11. **`optimizeDeps.include` di `vite.config.ts`.** Paket yang hanya dipakai halaman tertentu (ECharts, socket.io-client, xlsx, date-fns, dan lainnya) didaftarkan agar dioptimasi sejak `pnpm dev` dinyalakan. Tanpa ini, setelah clone baru, Vite memuat ulang halaman beberapa kali saat halaman-halaman itu pertama dibuka.
@@ -88,13 +88,13 @@ Repo ini mengikuti brief yang **diperbarui 8 Oktober 2026**: kontrak API, realti
 51. **`FormErrorSummary` dihapus.** Error yang tidak bisa ditempelkan ke field kini tampil sebagai toast, sesuai brief.
 52. **Berkas API tambahan di luar struktur brief**: `api/workOrders.js` (daftar WO untuk start shift), `api/reports.js` (laporan Analytics), dan `api/lookups.js` (pilihan dropdown). Halaman tetap tidak memanggil Axios langsung.
 
-## Paket yang sengaja ditahan (pembaruan 1 Okt 2026)
+## Paket yang sengaja ditahan (pembaruan 8 Okt 2026)
 
 | Paket | Terpasang | Terbaru | Alasan ditahan |
 | --- | --- | --- | --- |
-| `typescript` | 6.0.3 | 7.0.2 | `typescript-eslint` 8.71.0 meminta `typescript >=4.8.4 <6.1.0` |
+| `typescript` | 6.0.3 | 7.0.2 | `typescript-eslint` 8.71.1 meminta `typescript >=4.8.4 <6.1.0` |
 | `@vueuse/core` | 14.4.0 | 15.0.0 | `@nuxt/ui` memakai `^14.4.0`; v15 akan memasang dua salinan |
-| `@tanstack/table-core` | 8.21.3 | 9.2.4 | `@nuxt/ui` memakai `@tanstack/vue-table ^8.21.3` |
+| `@tanstack/table-core` | 8.21.3 | 9.2.6 | `@nuxt/ui` memakai `@tanstack/vue-table ^8.21.3` |
 | `json-server` | 0.17.4 | 1.0.0-beta.15 | Dikunci brief; versi 1 masih beta |
 
 Periksa kembali dengan `pnpm outdated` saat `@nuxt/ui` atau `typescript-eslint` merilis versi yang mendukung versi baru tersebut.
