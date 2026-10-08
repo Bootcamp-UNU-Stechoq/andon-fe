@@ -1,8 +1,10 @@
 # Andon Monitoring System & OEE: Frontend
 
-Starter repo frontend untuk **Bootcamp STECHOQ × UNU**. Repo ini berisi kerangka aplikasi dan contoh pola. Fitur project dibangun sendiri oleh tiap tim.
+Starter repo frontend untuk **Bootcamp STECHOQ × UNU**. Repo ini berisi kerangka aplikasi dan **satu contoh lengkap untuk setiap pola** (CRUD, autentikasi dan izin, layar kiosk, antrean event Playground, grafik, realtime Andon, filter Analytics). Fitur project dibangun sendiri oleh tiap tim.
 
 Dibangun di atas template [nuxt-ui-templates/dashboard-vue](https://github.com/nuxt-ui-templates/dashboard-vue) (commit `9bc2271`, lisensi MIT, lihat [LICENSE](LICENSE)).
+
+Kontrak API dan event mengikuti **Modul Ajar Backend**. API tiruan di repo ini meniru kontrak itu persis, sehingga berpindah ke BE sungguhan cukup dengan mengganti `VITE_API_URL` (lihat [docs/KONTRAK-API.md](docs/KONTRAK-API.md)).
 
 ## Kebutuhan
 
@@ -19,75 +21,160 @@ pnpm install
 # 2. Salin pengaturan lingkungan
 cp .env.example .env
 
-# 3. Terminal pertama: jalankan API tiruan (json-server) di http://localhost:3000
-pnpm mock
-
-# 4. Terminal kedua: jalankan aplikasi di http://localhost:5173
-pnpm dev
+# 3. Jalankan API tiruan (REST + Socket.IO di port 3000) dan aplikasi sekaligus
+pnpm dev:all
 ```
 
-Perintah lain:
+Buka http://localhost:5173 lalu masuk dengan salah satu akun contoh. Semua akun memakai kata sandi `password123`.
+
+| Email | Peran | Halaman awal | Izin |
+| --- | --- | --- | --- |
+| `admin@contoh.id` | Admin | Beranda | masterdata (baca + tulis), work order, analytics, andon |
+| `supervisor@contoh.id` | Supervisor | Beranda | masterdata (baca), work order, analytics, andon |
+| `operator@contoh.id` | Operator (MC-01, MC-02) | Operator Playground | masterdata (baca), work order mesinnya, production |
+| `display@contoh.id` | Display | Andon | andon |
+
+Token login berlaku **8 jam** dan tidak ada refresh token. Setelah token habis, pengguna diarahkan ke halaman login lalu kembali ke halaman asal.
+
+### Semua perintah
 
 | Perintah | Kegunaan |
 | --- | --- |
+| `pnpm dev:all` | Menjalankan `mock` dan `dev` sekaligus |
+| `pnpm dev` | Aplikasi saja, di http://localhost:5173 |
+| `pnpm mock` | API tiruan (REST `/api/v1` + Socket.IO `/production` dan `/andon`) di http://localhost:3000 |
+| `pnpm mock:reset` | Mengembalikan data API tiruan ke isi awal `mock/db.json` |
 | `pnpm lint` | Memeriksa gaya penulisan kode |
 | `pnpm typecheck` | Memeriksa tipe berkas TypeScript bawaan template |
+| `pnpm test` | Menjalankan tes unit (Vitest) |
 | `pnpm build` | Membuat hasil build produksi di folder `dist/` |
 
-## API tiruan (json-server)
+### Pengaturan API tiruan
 
-`pnpm mock` menjalankan [json-server 0.17.4](https://github.com/typicode/json-server/tree/v0.17.4) dengan data dari `mock/db.json`. Setiap koleksi di berkas itu otomatis menjadi endpoint REST. Alamatnya diawali `/api/v1`, sama dengan BE yang dibangun di kelas backend (`mock/routes.json` yang mengatur awalan ini):
+Variabel lingkungan ditulis sebelum perintah, misalnya `MOCK_TOKEN_TTL=60 pnpm mock`.
+
+| Variabel | Bawaan | Kegunaan |
+| --- | --- | --- |
+| `MOCK_TOKEN_TTL` | `28800` (8 jam) | Umur token dalam detik. Isi `60` untuk menguji alur token habis |
+| `MOCK_DROP_ACK` | `0` | Peluang ack `/production` sengaja tidak dikirim setelah data tersimpan. Isi `0.2` untuk menguji kirim ulang tanpa data ganda |
+| `MOCK_AUTO_SHOOT` | mati | Isi `1` untuk menjalankan simulator otomatis MC-03 (Shoot tiap 3–5 detik, sesekali abnormality) |
+| `MOCK_DELAY` | `300` | Jeda buatan setiap permintaan REST (milidetik), agar keadaan memuat terlihat |
+
+## Halaman contoh
+
+| URL | Pola | Izin | Pertemuan |
+| --- | --- | --- | --- |
+| `/login` | UForm + Zod, error dari API, kembali ke `?redirect=` | publik | P05 |
+| `/masterdata/shifts` | **CRUD acuan**: daftar, cari, filter, paginasi, tambah/ubah, nonaktifkan, error 400/409 per field | `masterdata:read` | P05–P06 |
+| `/contoh/antrean` | Start shift (REST), Shoot dan abnormality lewat Socket.IO dengan antrean `localStorage` | `production:operate` | P06–P07 |
+| `/playground` | Placeholder layout kiosk untuk operator | `production:operate` | P07 |
+| `/andon/MC-01` | Keadaan penuh + perubahan realtime (`/andon`) di layout kiosk; `?debug=1` menampilkan latensi | `andon:read` | P09 |
+| `/contoh/grafik` | Galeri `ChartBase`: produktivitas, Pareto, downtime, Planning | login | P09–P10 |
+| `/analytics` | Filter bersama tersinkron URL, laporan produktivitas, KpiCard, ekspor xlsx | `analytics:read` | P10 |
+
+Cara menguji antrean dan Andon bersamaan: login sebagai `operator@contoh.id` dan buka `/contoh/antrean`, lalu buka `/andon/MC-01?debug=1` di **jendela penyamaran (incognito)** dengan akun `display@contoh.id`. Jendela biasa tidak bisa dipakai karena token disimpan di `localStorage` dan berlaku untuk semua tab.
+
+## API tiruan
+
+`pnpm mock` menjalankan `mock/server.cjs`: json-server 0.17.4 sebagai modul, ditambah login JWT, pemeriksaan izin, dan Socket.IO di **satu proses di port 3000**, sama dengan BE.
 
 ```
-GET    /api/v1/machines          daftar mesin
-GET    /api/v1/machines/1        detail mesin id 1
-GET    /api/v1/machines?q=MC-01  pencarian teks
-POST   /api/v1/machines          tambah mesin (body JSON)
-PATCH  /api/v1/machines/1        ubah sebagian field
-DELETE /api/v1/machines/1        hapus
+POST   /api/v1/auth/login                        → { data: { token, user } }
+GET    /api/v1/shifts?search=pagi&active=true&page=1&limit=20
+                                                 → { data: [...], meta: { page, limit, total } }
+POST   /api/v1/shifts                            → 201 { data: {...} }, atau 400/409 { error: { code, message, details } }
+PATCH  /api/v1/shifts/1                          → { data: {...} }
 ```
 
-Nama field mengikuti model BE: `camelCase`, dengan `isActive` untuk status aktif (misalnya `{ "code": "MC-01", "name": "Press 01", "line": "Line A", "isActive": true }`).
+Daftar lengkap endpoint, event Socket.IO, kode error, dan asumsi yang belum ditetapkan BE ada di [docs/KONTRAK-API.md](docs/KONTRAK-API.md).
 
-Perubahan lewat POST, PATCH, dan DELETE langsung tersimpan ke `mock/db.json`. Kembalikan dengan `git checkout mock/db.json` bila datanya berantakan.
+Perubahan data disimpan ke `mock/db.runtime.json` (tidak masuk Git). Jalankan `pnpm mock:reset` bila datanya berantakan.
 
-Dari kode, panggil API lewat instance Axios di `src/api/client.js`. Awalan `/api/v1` sudah ada di `baseURL`, jadi cukup tulis nama koleksinya:
+Dari kode, panggil API lewat fungsi di `src/api/`, jangan langsung dari halaman. Fungsi itu sudah membuka amplop `{ data, meta }` dari BE:
 
 ```js
-import client from '../api/client'
+import * as shiftsApi from '../../api/shifts'
 
-const { data } = await client.get('/machines')
-// data = [{ id: 1, code: 'MC-01', ... }, ...]
+const { rows, meta } = await shiftsApi.list({ page: 1, limit: 20 })
+const shift = await shiftsApi.get(1)
 ```
 
-> **Catatan untuk P05.** Di versi ini json-server mengembalikan array atau objek apa adanya. BE sungguhan (dan API tiruan di versi project) membungkus setiap respons dalam amplop `{ "data": ..., "meta": ... }`, sehingga daftar mesin ada di `response.data.data`, bukan `response.data`. Versi project sudah menyediakan fungsi di `src/api/` yang membuka amplop itu, jadi halaman tetap menerima datanya langsung.
+> **Dari versi P03 ke versi project.** Di versi P03, json-server mengembalikan array atau objek apa adanya, jadi daftar mesin ada di `response.data`. BE sungguhan dan API tiruan versi project membungkusnya dalam amplop `{ data, meta }`, sehingga daftar ada di `response.data.data`. Fungsi `unwrap` dan `unwrapList` di `src/api/client.js` yang membuka amplop itu.
 
 ## Peta folder
 
 ```
 src/
-  api/          pemanggilan API; client.js berisi satu instance Axios
-  assets/css/   CSS global (Tailwind CSS v4 + Nuxt UI)
-  components/   komponen yang dipakai di banyak halaman
-  layouts/      kerangka halaman; default.vue = sidebar + konten
-  pages/        setiap berkas menjadi satu rute (routing berbasis berkas)
-  App.vue       komponen akar
-  main.ts       titik masuk: router, Pinia, Nuxt UI
+  api/                pemanggilan REST + penyesuaian bentuk data dari BE
+    client.js         satu instance Axios: baseURL /api/v1, token, 401 → login, unwrap amplop
+    errors.js         ApiError, normalizeError (REST), fromAck (ack socket)
+    auth.js           login, me
+    shifts.js         endpoint shift: ACUAN untuk 7 masterdata lainnya
+    shiftSessions.js  start shift, finish shift, lapor NG
+    workOrders.js     daftar work order
+    reports.js        laporan Analytics
+    lookups.js        pilihan dropdown
+  realtime/
+    socket.js         satu koneksi Socket.IO per namespace, token di handshake
+  assets/css/         CSS global (Tailwind CSS v4 + Nuxt UI)
+  components/
+    ChartBase.vue     pembungkus grafik ECharts, ikut mode terang/gelap
+    KpiCard.vue       kartu angka KPI dengan target dan arah perubahan
+    StatusBadge.vue   keadaan mesin: warna + ikon + teks
+    DateRangeFilter.vue  pemilih rentang tanggal dengan preset, maksimal 92 hari
+    ConnectionBadge.vue  penanda koneksi socket dan jumlah antrean
+    UserMenu.vue      menu pengguna (tema, keluar)
+  composables/
+    useCrudList.js    daftar + paginasi + pencarian, tersinkron ke URL
+    useEventQueue.js  antrean event Playground yang belum di-ack
+    useSocket.js      status koneksi satu namespace, hook saat tersambung
+    useSharedFilter.js  filter Analytics di Pinia + URL
+  config/
+    menu.js           menu sidebar dan izin yang dibutuhkan
+    permissions.js    peta peran → izin (cadangan bila /auth/me tidak mengirim izin)
+    machineStatus.js  keadaan mesin → label, warna, ikon
+  layouts/
+    default.vue       sidebar + konten; menu difilter per izin
+    kiosk.vue         layar penuh untuk Playground dan Andon
+    blank.vue         tanpa sidebar, untuk login
+  pages/              setiap berkas menjadi satu rute (lihat tabel di atas)
+  router/
+    guards.js         cek login dan izin sebelum pindah halaman
+    flattenRoutes.js  agar setiap halaman memakai tepat satu layout
+  stores/             state global Pinia: auth, machineLive, sharedFilter
+  utils/
+    date.js           UTC → WIB, shift lintas tengah malam, tanggal produksi
+    format.js         angka, persen dari pecahan, durasi, pcs
+    formErrors.js     ApiError → error field UForm
+    export.js         ekspor tabel ke xlsx
+  App.vue             komponen akar
+  main.ts             titik masuk: Pinia, pemulihan sesi, router, Nuxt UI
 mock/
-  db.json       data API tiruan
-  routes.json   awalan /api/v1 agar alamat sama dengan BE
+  db.json             data awal API tiruan
+  server.cjs          REST /api/v1 (json-server) + Socket.IO di port 3000
+  production.cjs      namespace /production: join, shoot, state
+  andon.cjs           namespace /andon: andon:subscribe, andon:change, alert:line
+tests/                tes unit Vitest untuk utils, error, antrean, dan store
 docs/
-  referensi-template/  komponen template yang disimpan sebagai bahan acuan
-public/         berkas statis (logo, favicon)
+  KONVENSI.md         penamaan, struktur, commit, merge request
+  KONTRAK-API.md      kontrak yang dipakai mock, dengan tanda asumsi
+  KEPUTUSAN.md        keputusan saat membangun repo ini
+  referensi-template/ komponen template asli sebagai bahan acuan
 ```
 
 Beberapa hal yang perlu diketahui:
 
-- **Rute dari berkas.** `src/pages/index.vue` menjadi `/`, `src/pages/machines/index.vue` menjadi `/machines`, dan `src/pages/machines/[code].vue` menjadi `/machines/MC-01`.
-- **Layout.** Semua halaman memakai `layouts/default.vue`. Layout lain dipilih dari dalam halaman dengan `definePage({ meta: { layout: 'nama-layout' } })`.
-- **Komponen Nuxt UI** (`UButton`, `UTable`, `UForm`, dan lainnya) serta `useToast()` bisa langsung dipakai tanpa `import`. Dokumentasinya ada di [ui.nuxt.com](https://ui.nuxt.com/docs/components).
+- **Rute dari berkas.** `src/pages/index.vue` menjadi `/`, `src/pages/masterdata/items.vue` menjadi `/masterdata/items`, dan `src/pages/andon/[machine].vue` menjadi `/andon/MC-01`.
+- **Meta halaman** diatur dari dalam halaman dengan `definePage()`. Argumennya harus berupa literal:
+  ```js
+  definePage({ meta: { permission: 'masterdata:read' } })      // butuh satu izin
+  definePage({ meta: { layout: 'kiosk' } })                    // layout kiosk
+  definePage({ meta: { public: true, layout: 'blank' } })      // tanpa login
+  ```
+- **Izin, bukan peran.** Halaman dan tombol memeriksa izin berbentuk `modul:aksi` dengan `auth.can('masterdata:write')`, tidak pernah memeriksa nama peran.
+- **Komponen Nuxt UI** (`UButton`, `UTable`, `UForm`, dan lainnya), komponen di `src/components/`, serta `useToast()` bisa langsung dipakai tanpa `import`. Dokumentasinya ada di [ui.nuxt.com](https://ui.nuxt.com/docs/components).
 - **Bahasa.** Berkas bawaan template ditulis dalam TypeScript. Berkas baru ditulis dalam **JavaScript**: `.js` dan `<script setup>` tanpa `lang="ts"`.
-- **Pinia** sudah terpasang. Buat store baru di `src/stores/`.
+- Aturan lengkap ada di [docs/KONVENSI.md](docs/KONVENSI.md).
 
 ## Vue DevTools
 
@@ -96,7 +183,7 @@ Vue DevTools sudah terpasang sebagai plugin Vite, jadi tidak perlu ekstensi brow
 - klik tombol kecil mengambang di bagian bawah tengah halaman, atau
 - tekan **Alt+Shift+D** (di macOS **Option+Shift+D**).
 
-Dari DevTools, kamu bisa memeriksa komponen dan props, state Pinia, rute aktif, dan timeline event. DevTools tidak ikut ke hasil `pnpm build`.
+Dari DevTools, kamu bisa memeriksa komponen dan props, state Pinia (`auth`, `machineLive`, `sharedFilter`), rute aktif, dan timeline event. DevTools tidak ikut ke hasil `pnpm build`.
 
 ## Aturan commit
 
@@ -113,4 +200,4 @@ chore: pasang json-server 0.17.4
 
 Tipe yang umum dipakai: `feat` (fitur baru), `fix` (perbaikan bug), `docs` (dokumentasi), `refactor` (ubah struktur tanpa ubah perilaku), `style` (format kode), `test`, dan `chore` (dependensi atau konfigurasi).
 
-Satu commit berisi satu perubahan utuh. Jangan menggabungkan fitur berbeda dalam satu commit.
+Satu commit berisi satu perubahan utuh. Alur branch dan merge request dijelaskan di [docs/KONVENSI.md](docs/KONVENSI.md).
