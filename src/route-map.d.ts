@@ -38,6 +38,69 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
+    '/analytics/': RouteRecordInfo<
+      '/analytics/',
+      '/analytics',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/andon/': RouteRecordInfo<
+      '/andon/',
+      '/andon',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/andon/[machine]': RouteRecordInfo<
+      '/andon/[machine]',
+      '/andon/:machine',
+      { machine: ParamValue<true> },
+      { machine: ParamValue<false> },
+      | never
+    >,
+    '/contoh/antrean': RouteRecordInfo<
+      '/contoh/antrean',
+      '/contoh/antrean',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/contoh/grafik': RouteRecordInfo<
+      '/contoh/grafik',
+      '/contoh/grafik',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/forbidden': RouteRecordInfo<
+      '/forbidden',
+      '/forbidden',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/login': RouteRecordInfo<
+      '/login',
+      '/login',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/masterdata/shifts': RouteRecordInfo<
+      '/masterdata/shifts',
+      '/masterdata/shifts',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/playground': RouteRecordInfo<
+      '/playground',
+      '/playground',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
   }
 
   /**
@@ -54,6 +117,78 @@ declare module 'vue-router/auto-routes' {
     'src/pages/index.vue': {
       routes:
         | '/'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
+    'src/pages/analytics/index.vue': {
+      routes:
+        | '/analytics/'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
+    'src/pages/andon/index.vue': {
+      routes:
+        | '/andon/'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
+    'src/pages/andon/[machine].vue': {
+      routes:
+        | '/andon/[machine]'
+      views:
+        | never
+      pathParamNames:
+        | 'machine'
+    }
+    'src/pages/contoh/antrean.vue': {
+      routes:
+        | '/contoh/antrean'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
+    'src/pages/contoh/grafik.vue': {
+      routes:
+        | '/contoh/grafik'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
+    'src/pages/forbidden.vue': {
+      routes:
+        | '/forbidden'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
+    'src/pages/login.vue': {
+      routes:
+        | '/login'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
+    'src/pages/masterdata/shifts.vue': {
+      routes:
+        | '/masterdata/shifts'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
+    'src/pages/playground.vue': {
+      routes:
+        | '/playground'
       views:
         | never
       pathParamNames:
