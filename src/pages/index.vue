@@ -1,8 +1,14 @@
 <script setup>
-const steps = [
-  { label: 'Jalankan API tiruan (json-server) di terminal pertama', command: 'pnpm mock' },
-  { label: 'Jalankan aplikasi di terminal kedua', command: 'pnpm dev' }
-]
+import { computed } from 'vue'
+import { useAuthStore } from '../stores/auth'
+import { filterMenu } from '../config/menu'
+
+const auth = useAuthStore()
+
+// Kartu pintasan diambil dari menu yang izinnya dimiliki pengguna
+const shortcuts = computed(() => filterMenu(auth.can)
+  .flatMap(item => item.children ?? [item])
+  .filter(item => item.to !== '/'))
 </script>
 
 <template>
@@ -16,31 +22,32 @@ const steps = [
     </template>
 
     <template #body>
-      <div class="max-w-3xl space-y-6">
+      <div class="max-w-4xl space-y-6">
         <div class="space-y-2">
           <h1 class="text-2xl font-semibold text-highlighted">
-            Andon Monitoring System & OEE
+            Halo, {{ auth.user?.name }}
           </h1>
           <p class="text-muted">
-            Starter repo frontend Bootcamp STECHOQ × UNU. Halaman ini cuma sambutan, silakan ganti sesuai kebutuhan tim.
+            Starter repo Andon Monitoring System & OEE, Bootcamp STECHOQ × UNU.
+            Halaman ini cuma sambutan, silakan ganti sesuai kebutuhan tim.
           </p>
         </div>
 
-        <UPageCard title="Cara menjalankan" variant="subtle">
-          <ol class="list-decimal space-y-3 ps-5">
-            <li v-for="step in steps" :key="step.command">
-              <p>{{ step.label }}</p>
-              <code class="mt-1 inline-block rounded bg-elevated px-2 py-1 text-sm">{{ step.command }}</code>
-            </li>
-          </ol>
-        </UPageCard>
+        <UPageGrid class="sm:grid-cols-2 lg:grid-cols-3">
+          <UPageCard
+            v-for="item in shortcuts"
+            :key="item.to"
+            :title="item.label"
+            :to="item.to"
+            :icon="item.icon ?? 'i-lucide-arrow-right'"
+            variant="subtle"
+          />
+        </UPageGrid>
 
-        <UPageCard title="Struktur folder" variant="subtle">
+        <UPageCard title="Cara menjalankan" variant="subtle">
           <p class="text-muted">
-            Penjelasan tiap folder ada di bagian <strong>Peta folder</strong> pada berkas <code>README.md</code> di akar repo.
-          </p>
-          <p class="text-muted">
-            API tiruan berjalan di <code>http://localhost:3000</code>. Coba buka <code>http://localhost:3000/api/v1/machines</code> di browser.
+            Jalankan <code>pnpm dev:all</code> untuk menyalakan API tiruan (REST dan Socket.IO di port 3000) dan aplikasi sekaligus.
+            Penjelasan folder dan pola ada di <code>README.md</code> dan <code>docs/KONVENSI.md</code>.
           </p>
         </UPageCard>
       </div>

@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { computed } from 'vue'
+import { useRouter } from 'vue-router'
 import type { DropdownMenuItem } from '@nuxt/ui'
 import { useColorMode } from '@vueuse/core'
+import { useAuthStore } from '../stores/auth'
 
 defineProps<{
   collapsed?: boolean
@@ -9,22 +11,29 @@ defineProps<{
 
 const colorMode = useColorMode()
 const appConfig = useAppConfig()
+const auth = useAuthStore()
+const router = useRouter()
 
 const colors = ['red', 'orange', 'amber', 'yellow', 'lime', 'green', 'emerald', 'teal', 'cyan', 'sky', 'blue', 'indigo', 'violet', 'purple', 'fuchsia', 'pink', 'rose']
 const neutrals = ['slate', 'gray', 'zinc', 'neutral', 'stone', 'taupe', 'mauve', 'mist', 'olive']
 
-// Data pengguna sementara; di versi project diganti data dari store auth
-const user = ref({
-  name: 'Peserta Bootcamp',
+const user = computed(() => ({
+  name: auth.user?.name ?? 'Tamu',
   avatar: {
     icon: 'i-lucide-user',
-    alt: 'Peserta Bootcamp'
+    alt: auth.user?.name ?? 'Tamu'
   }
-})
+}))
+
+async function onLogout() {
+  auth.logout()
+  await router.push('/login')
+}
 
 const items = computed<DropdownMenuItem[][]>(() => ([[{
   type: 'label',
   label: user.value.name,
+  description: auth.role ?? '',
   avatar: user.value.avatar
 }], [{
   label: 'Tema',
@@ -99,7 +108,8 @@ const items = computed<DropdownMenuItem[][]>(() => ([[{
   }]
 }], [{
   label: 'Keluar',
-  icon: 'i-lucide-log-out'
+  icon: 'i-lucide-log-out',
+  onSelect: onLogout
 }]]))
 </script>
 

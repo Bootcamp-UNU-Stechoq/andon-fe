@@ -1,22 +1,33 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import type { NavigationMenuItem } from '@nuxt/ui'
+import { useAuthStore } from '../stores/auth'
+import { filterMenu } from '../config/menu'
 
+const auth = useAuthStore()
 const open = ref(false)
 
-const links = [{
-  label: 'Beranda',
-  icon: 'i-lucide-house',
-  to: '/',
-  onSelect: () => {
-    open.value = false
-  }
-}] satisfies NavigationMenuItem[]
+// Sidebar di layar kecil ditutup setiap kali menu dipilih
+function withCloseOnSelect(items: NavigationMenuItem[]): NavigationMenuItem[] {
+  return items.map(item => ({
+    ...item,
+    onSelect: () => {
+      open.value = false
+    },
+    children: item.children ? withCloseOnSelect(item.children) : undefined
+  }))
+}
+
+// Hanya menu yang izinnya dimiliki pengguna. Dihitung ulang setiap kali
+// izin berubah, misalnya setelah login ulang dengan akun lain.
+const links = computed(() => withCloseOnSelect(filterMenu(auth.can) as NavigationMenuItem[]))
 
 const groups = computed(() => [{
   id: 'links',
   label: 'Buka halaman',
-  items: links
+  items: links.value
+    .flatMap(item => item.children ?? [item])
+    .map(item => ({ label: item.label, icon: item.icon, to: item.to }))
 }])
 </script>
 
