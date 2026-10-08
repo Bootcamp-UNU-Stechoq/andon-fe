@@ -10,7 +10,9 @@
     "typecheck": "vue-tsc -p ./tsconfig.app.json",
     "test": "vitest run",
     "test:watch": "vitest",
-    "mock": "json-server --watch mock/db.json --routes mock/routes.json --port 3000"
+    "mock": "node mock/server.cjs",
+    "mock:reset": "node -e \"require('fs').rmSync('mock/db.runtime.json', { force: true })\"",
+    "dev:all": "concurrently -n mock,web -c magenta,green \"pnpm mock\" \"pnpm dev\""
   },
   "dependencies": {
     "@date-fns/tz": "^1.5.0",
