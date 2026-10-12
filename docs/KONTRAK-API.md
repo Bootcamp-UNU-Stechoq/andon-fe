@@ -3,16 +3,16 @@
 Kontrak antara FE dan BE yang dipakai starter repo ini dan ditiru persis oleh API tiruan (`mock/server.cjs`, `mock/production.cjs`, `mock/andon.cjs`).
 
 - **Acuan utama:** [Modul Ajar Backend](https://claude.ai/code/artifact/4cefc4db-3f22-4e97-9dbf-8f62d4dca421) (disingkat **BE Pn** untuk pertemuan ke-n) dan ringkasannya di bagian "Kontrak dengan BE" pada Silabus FE.
-- Bagian bertanda **(asumsi)** belum tertulis di modul BE. Bagian itu dipilih FE agar mock bisa berjalan, dan dibawa ke BE sebelum 27 Okt (lihat [bagian 11](#11-pertanyaan-untuk-be)).
+- Bagian bertanda **(asumsi)** belum tertulis di modul BE. Bagian itu dipilih FE agar mock bisa berjalan, dan dibawa ke BE sebelum P04, 2 Nov (lihat [bagian 11](#11-pertanyaan-untuk-be)).
 - Bila kontrak final berbeda, ubah **hanya** berkas pemetaan di tabel berikut. Halaman tidak perlu ikut diubah.
 
 | Bagian | Berkas FE yang menyesuaikan | Pemutus | Tenggat |
 | --- | --- | --- | --- |
-| Amplop respons dan error | `src/api/client.js`, `src/api/errors.js` | Tim BE | 27 Okt |
-| Auth dan izin | `src/api/auth.js`, `src/stores/auth.js`, `src/config/permissions.js` | Amel (BE P5) | 27 Okt |
-| Masterdata (shift sebagai acuan) | `src/api/shifts.js` dan `src/api/<entitas>.js` | Amel | 27 Okt |
-| Event Playground | `src/composables/useEventQueue.js`, `src/api/shiftSessions.js` | Bagus | 10 Nov |
-| Keadaan penuh Andon | `fromSnapshot()` dan `applyAndonChange()` di `src/stores/machineLive.js` | Shodik | 24 Nov |
+| Amplop respons dan error | `src/api/client.js`, `src/api/errors.js` | Tim BE | 2 Nov |
+| Auth dan izin | `src/api/auth.js`, `src/stores/auth.js`, `src/config/permissions.js` | Amel (BE P5) | 2 Nov |
+| Masterdata (shift sebagai acuan) | `src/api/shifts.js` dan `src/api/<entitas>.js` | Amel | 2 Nov |
+| Event Playground | `src/composables/useEventQueue.js`, `src/api/shiftSessions.js` | Bagus | 16 Nov |
+| Keadaan penuh Andon | `fromSnapshot()` dan `applyAndonChange()` di `src/stores/machineLive.js` | Shodik | 30 Nov |
 | Laporan Analytics | `src/api/reports.js` | Rosa dan Safiar | sebelum P10 |
 
 ---
@@ -203,7 +203,7 @@ Jenis `andon:change`:
 - Layar ditandai **tidak mutakhir** hanya saat socket layar terputus, bukan karena lama tidak ada perubahan (server hanya mengirim saat ada perubahan).
 - Saat menerima `connection` dengan `isConnected: true`, FE subscribe ulang untuk mengambil work order atau sesi yang mungkin baru, karena keduanya hanya ada di keadaan penuh **(asumsi perilaku; usulan ke BE: event perubahan sesi)**.
 
-### Keadaan penuh **(asumsi, tenggat BE 24 Nov)**
+### Keadaan penuh **(asumsi, tenggat BE 30 Nov)**
 
 Pemetaannya dikumpulkan di `fromSnapshot()` (`src/stores/machineLive.js`).
 
@@ -265,14 +265,14 @@ GET /reports/productivity|defects|downtime|oee?from=2026-10-01&to=2026-10-07&mac
 
 ## 11. Pertanyaan untuk BE
 
-Dibawa ke BE sebelum 27 Okt (sama dengan butir 2–8 di `docs/KEPUTUSAN.md`).
+Dibawa ke BE sebelum P04, 2 Nov (sama dengan butir 2–8 di `docs/KEPUTUSAN.md`).
 
 1. Apakah `/auth/me` mengirim `permissions`? (Amel)
 2. Umur token 8 jam terhadap panjang shift: apa yang terjadi bila token habis di tengah shift? FE: login ulang tanpa kehilangan antrean. (Amel dan Zaky)
 3. Apakah error 409 bisa menyebut field (misalnya `details: { field: 'name' }`)? (Amel)
 4. Endpoint nonaktifkan dan field shift final. (Amel)
-5. Bentuk keadaan penuh Andon, bentuk ack `andon:subscribe`, nama field KPI per jam, dan perubahan sesi/WO di `/andon`. (Shodik, paling lambat 24 Nov)
-6. Event Change Part (2.9): belum dibuat di starter repo. (Bagus, paling lambat 10 Nov)
+5. Bentuk keadaan penuh Andon, bentuk ack `andon:subscribe`, nama field KPI per jam, dan perubahan sesi/WO di `/andon`. (Shodik, paling lambat 30 Nov)
+6. Event Change Part (2.9): belum dibuat di starter repo. (Bagus, paling lambat 16 Nov)
 7. Ekspor spreadsheet di FE (SheetJS) atau BE? (Rosa dan Safiar, sebelum P10)
 8. Cara Playground melanjutkan sesi terbuka setelah dimuat ulang (misalnya `GET /shift-sessions?open=true` atau `details` pada `MACHINE_BUSY`).
 9. Tabel transisi keadaan mesin final (BE P7) dan keadaan awal setelah start shift.

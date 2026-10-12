@@ -2,19 +2,19 @@
 
 Keputusan yang diambil saat membangun starter repo ini, terutama yang tidak tertulis di brief atau yang menyimpang darinya. Setiap poin disertai alasan agar mudah ditinjau ulang.
 
-Repo ini mengikuti brief yang **diperbarui 8 Oktober 2026**: kontrak API, realtime, dan autentikasi diselaraskan dengan Modul Ajar Backend.
+Repo ini mengikuti brief yang **diperbarui 8 Oktober 2026** (kontrak API, realtime, dan autentikasi diselaraskan dengan Modul Ajar Backend) dan **12 Oktober 2026** (tanggal mengikuti agenda V3.2, pertemuan setiap Senin: P03 26 Okt, P04 2 Nov, P05 9 Nov). Pembaruan 12 Okt hanya menggeser tenggat keputusan BE; kode dan kontrak tidak berubah.
 
 ## Keputusan yang masih terbuka (nilai bawaan dipakai)
 
 | # | Hal | Nilai bawaan yang dipakai | Diputuskan oleh | Tempat mengubah |
 | --- | --- | --- | --- | --- |
-| 1 | Grup dan nama repo di git.stechoq.com | Belum diisi; repo dikerjakan lokal tanpa remote | Taufiq | `git remote add origin …` |
+| 1 | Grup dan nama repo di git.stechoq.com | `dm/bootcamp-unu/dashboard-starter` (sudah diisi) | Taufiq | `git remote set-url origin …` |
 | 2 | Izin pengguna di `/auth/me` | Mock mengirim `permissions`; FE memakai cadangan `src/config/permissions.js` bila tidak ada | Amel (BE P5) | `src/stores/auth.js` (`fetchMe`) |
 | 3 | Umur token terhadap panjang shift | 8 jam seperti modul BE; habis → login ulang, antrean `localStorage` tidak disentuh | Amel dan Zaky | `src/api/client.js`, `src/stores/auth.js` |
 | 4 | Field pada error 409 | Peta `code` → field di halaman (`CONFLICT_FIELDS` di `shifts.vue`) | Amel | `src/utils/formErrors.js`, halaman |
 | 5 | Endpoint nonaktifkan dan field shift | `PATCH /shifts/:id { isActive }`; field `id, name, startTime, endTime, breakMinutes, isActive` | Amel | `src/api/shifts.js` |
-| 6 | Bentuk keadaan penuh Andon dan nama field KPI per jam | Seperti contoh di `KONTRAK-API.md` bagian 8, camelCase | Shodik, paling lambat 24 Nov | `fromSnapshot()` di `src/stores/machineLive.js` |
-| 7 | Event Change Part (2.9) | Tidak dibuat di starter repo | Bagus, paling lambat 10 Nov | `mock/production.cjs`, `useEventQueue` |
+| 6 | Bentuk keadaan penuh Andon dan nama field KPI per jam | Seperti contoh di `KONTRAK-API.md` bagian 8, camelCase | Shodik, paling lambat 30 Nov | `fromSnapshot()` di `src/stores/machineLive.js` |
+| 7 | Event Change Part (2.9) | Tidak dibuat di starter repo | Bagus, paling lambat 16 Nov | `mock/production.cjs`, `useEventQueue` |
 | 8 | Pemilik ekspor spreadsheet | SheetJS di FE untuk data yang sudah dimuat | Rosa dan Safiar, sebelum P10 | `src/utils/export.js` |
 | 9 | Warna utama (`primary`) | Bawaan template: `green` dengan netral `zinc` | Tim desain (PM) | `vite.config.ts` → `ui.colors` |
 

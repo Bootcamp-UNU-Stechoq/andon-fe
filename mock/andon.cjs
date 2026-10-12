@@ -9,7 +9,7 @@
  *            type connection { isConnected }            Playground tersambung atau tidak
  *   server → alert:line                   { machineCode, abnormality, since, serverTime } ke semua layar
  *
- * Bentuk keadaan penuh belum ditetapkan BE (tenggat 24 Nov). Yang dipakai di
+ * Bentuk keadaan penuh belum ditetapkan BE (tenggat 30 Nov). Yang dipakai di
  * sini adalah asumsi di docs/KONTRAK-API.md.
  */
 
