@@ -15,7 +15,8 @@ export const menuItems = [
     icon: 'i-lucide-database',
     defaultOpen: true,
     children: [
-      { label: 'Shift', to: '/masterdata/shifts', permission: 'masterdata:read' }
+      { label: 'Shift', to: '/masterdata/shifts', permission: 'masterdata:read' },
+      { label: 'Mesin', to: '/masterdata/machines', permission: 'masterdata:read' }
     ]
   },
   {
