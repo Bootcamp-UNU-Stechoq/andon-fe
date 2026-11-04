@@ -16,7 +16,8 @@ export const menuItems = [
     defaultOpen: true,
     children: [
       { label: 'Shift', to: '/masterdata/shifts', permission: 'masterdata:read' },
-      { label: 'Mesin', to: '/masterdata/machines', permission: 'masterdata:read' }
+      { label: 'Mesin', to: '/masterdata/machines', permission: 'masterdata:read' },
+      { label: 'Item', to: '/masterdata/items', permission: 'masterdata:read' }
     ]
   },
   {
