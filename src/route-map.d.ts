@@ -87,6 +87,13 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
+    '/masterdata/abnormalities': RouteRecordInfo<
+      '/masterdata/abnormalities',
+      '/masterdata/abnormalities',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
     '/masterdata/items': RouteRecordInfo<
       '/masterdata/items',
       '/masterdata/items',
@@ -187,6 +194,14 @@ declare module 'vue-router/auto-routes' {
     'src/pages/login.vue': {
       routes:
         | '/login'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
+    'src/pages/masterdata/abnormalities.vue': {
+      routes:
+        | '/masterdata/abnormalities'
       views:
         | never
       pathParamNames:
