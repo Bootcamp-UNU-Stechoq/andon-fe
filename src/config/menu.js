@@ -19,7 +19,8 @@ export const menuItems = [
       { label: 'Mesin', to: '/masterdata/machines', permission: 'masterdata:read' },
       { label: 'Item', to: '/masterdata/items', permission: 'masterdata:read' },
       { label: 'Abnormality', to: '/masterdata/abnormalities', permission: 'masterdata:read' },
-      { label: 'Setup produksi', to: '/masterdata/production-setups', permission: 'masterdata:read' }
+      { label: 'Setup produksi', to: '/masterdata/production-setups', permission: 'masterdata:read' },
+      { label: 'Defect', to: '/masterdata/defects', permission: 'masterdata:read' }
     ]
   },
   {
