@@ -21,6 +21,7 @@ export const menuItems = [
       { label: 'Abnormality', to: '/masterdata/abnormalities', permission: 'masterdata:read' },
       { label: 'Setup produksi', to: '/masterdata/production-setups', permission: 'masterdata:read' },
       { label: 'Defect', to: '/masterdata/defects', permission: 'masterdata:read' },
+      { label: 'Pengguna', to: '/masterdata/users', permission: 'masterdata:read' },
       { label: 'Peran', to: '/masterdata/roles', permission: 'masterdata:read' }
     ]
   },

@@ -136,6 +136,13 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
+    '/masterdata/users': RouteRecordInfo<
+      '/masterdata/users',
+      '/masterdata/users',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
     '/playground': RouteRecordInfo<
       '/playground',
       '/playground',
@@ -271,6 +278,14 @@ declare module 'vue-router/auto-routes' {
     'src/pages/masterdata/shifts.vue': {
       routes:
         | '/masterdata/shifts'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
+    'src/pages/masterdata/users.vue': {
+      routes:
+        | '/masterdata/users'
       views:
         | never
       pathParamNames:
