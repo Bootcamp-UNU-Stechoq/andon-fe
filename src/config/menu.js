@@ -20,7 +20,8 @@ export const menuItems = [
       { label: 'Item', to: '/masterdata/items', permission: 'masterdata:read' },
       { label: 'Abnormality', to: '/masterdata/abnormalities', permission: 'masterdata:read' },
       { label: 'Setup produksi', to: '/masterdata/production-setups', permission: 'masterdata:read' },
-      { label: 'Defect', to: '/masterdata/defects', permission: 'masterdata:read' }
+      { label: 'Defect', to: '/masterdata/defects', permission: 'masterdata:read' },
+      { label: 'Peran', to: '/masterdata/roles', permission: 'masterdata:read' }
     ]
   },
   {
