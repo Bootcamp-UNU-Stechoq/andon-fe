@@ -108,6 +108,13 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
+    '/masterdata/production-setups': RouteRecordInfo<
+      '/masterdata/production-setups',
+      '/masterdata/production-setups',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
     '/masterdata/shifts': RouteRecordInfo<
       '/masterdata/shifts',
       '/masterdata/shifts',
@@ -218,6 +225,14 @@ declare module 'vue-router/auto-routes' {
     'src/pages/masterdata/machines.vue': {
       routes:
         | '/masterdata/machines'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
+    'src/pages/masterdata/production-setups.vue': {
+      routes:
+        | '/masterdata/production-setups'
       views:
         | never
       pathParamNames:
