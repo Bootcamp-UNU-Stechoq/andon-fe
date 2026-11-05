@@ -1,9 +1,9 @@
 {
   "roles": [
-    { "id": 1, "name": "Admin", "description": "Mengelola masterdata dan pengguna" },
-    { "id": 2, "name": "Supervisor", "description": "Menyusun dan menyetujui work order, membaca laporan" },
-    { "id": 3, "name": "Operator", "description": "Menjalankan mesin lewat Operator Playground" },
-    { "id": 4, "name": "Display", "description": "Akun layar Andon di lantai produksi" }
+    { "id": 1, "name": "Admin", "description": "Mengelola masterdata dan pengguna", "isActive": true },
+    { "id": 2, "name": "Supervisor", "description": "Menyusun dan menyetujui work order, membaca laporan", "isActive": true },
+    { "id": 3, "name": "Operator", "description": "Menjalankan mesin lewat Operator Playground", "isActive": true },
+    { "id": 4, "name": "Display", "description": "Akun layar Andon di lantai produksi", "isActive": true }
   ],
   "users": [
     { "id": 1, "name": "Admin Pabrik", "email": "admin@contoh.id", "password": "password123", "roleId": 1, "machineIds": [], "isActive": true },
@@ -41,7 +41,13 @@
   "defects": [
     { "id": 1, "code": "DF-01", "name": "Short shot", "isActive": true },
     { "id": 2, "code": "DF-02", "name": "Flash", "isActive": true },
-    { "id": 3, "code": "DF-03", "name": "Sink mark", "isActive": true }
+    { "id": 3, "code": "DF-03", "name": "Sink mark", "isActive": true },
+    { "id": 4, "code": "DF-04", "name": "Warpage", "isActive": true },
+    { "id": 5, "code": "DF-05", "name": "Burn mark", "isActive": true },
+    { "id": 6, "code": "DF-06", "name": "Weld line", "isActive": true },
+    { "id": 7, "code": "DF-07", "name": "Bubble", "isActive": true },
+    { "id": 8, "code": "DF-08", "name": "Discoloration", "isActive": true },
+    { "id": 9, "code": "DF-09", "name": "Crack", "isActive": true }
   ],
   "workOrders": [
     { "id": 1, "number": "PROD-20261008-0001", "productionDate": "2026-10-08", "machineId": 1, "itemId": 1, "planQty": 800, "status": "APPROVED" },

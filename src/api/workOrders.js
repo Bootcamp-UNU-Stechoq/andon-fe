@@ -1,7 +1,4 @@
-import client, { unwrapList } from './client'
-
-// Work order hanya dibaca di starter repo. Halaman work order (buat, setujui)
-// dibangun tim; tambahkan fungsinya di berkas ini.
+import client, { unwrap, unwrapList } from './client'
 
 /**
  * Daftar work order. Untuk Operator, BE hanya mengirim WO mesin yang dipegangnya.
@@ -9,4 +6,24 @@ import client, { unwrapList } from './client'
  */
 export async function list(params) {
   return unwrapList(await client.get('/work-orders', { params }))
+}
+
+export async function get(id) {
+  return unwrap(await client.get(`/work-orders/${id}`))
+}
+
+export async function create(workOrder) {
+  return unwrap(await client.post('/work-orders', workOrder))
+}
+
+export async function update(id, workOrder) {
+  return unwrap(await client.patch(`/work-orders/${id}`, workOrder))
+}
+
+export async function approve(id) {
+  return unwrap(await client.patch(`/work-orders/${id}`, { status: 'APPROVED' }))
+}
+
+export async function remove(id) {
+  return unwrap(await client.delete(`/work-orders/${id}`))
 }

@@ -113,14 +113,25 @@ PATCH /shifts/:id
 - Validasi (400 `VALIDATION_ERROR`): nama wajib; jam `HH:mm`; jam mulai ≠ jam selesai; `breakMinutes` bilangan bulat ≥ 0 dan lebih kecil dari durasi shift.
 - Bentrok (409): `SHIFT_NAME_TAKEN` bila nama sudah dipakai (tidak peka huruf besar/kecil); `SHIFT_OVERLAP` bila jam bertumpang tindih dengan shift **aktif** lain, termasuk lintas tengah malam. BE belum menyebut field pada 409, jadi halaman memetakan kode ke field (`SHIFT_NAME_TAKEN → name`, `SHIFT_OVERLAP → startTime`).
 
+### Role dan user
+
+Role memakai field `name`, `description`, dan `isActive`. Nama role bawaan tidak dapat diubah karena izin role saat ini dipetakan dari nama tersebut; role baru tidak mendapat izin otomatis. Role yang masih digunakan user aktif tidak dapat dinonaktifkan (`409 ROLE_IN_USE`).
+
+User memakai field `name`, `email`, `password`, `roleId`, `machineIds`, dan `isActive`. Kata sandi wajib saat membuat user (minimal 8 karakter) dan opsional saat mengubah user. Respons daftar tidak pernah mengirim kata sandi. Email harus unik; role dan semua mesin yang dipilih harus aktif.
+
 ## 4. Work order
 
 ```
 GET /work-orders?status=APPROVED&page=1&limit=20
-GET /work-orders/:id
+GET    /work-orders/:id
+POST   /work-orders
+PATCH  /work-orders/:id
+DELETE /work-orders/:id
 ```
 
-Butuh `workorder:read`. Untuk Operator, BE hanya mengirim WO mesin yang dipegangnya; WO mesin lain dijawab 404. Nomor WO berformat `PROD-YYYYMMDD-NNNN`.
+Daftar/detail butuh `workorder:read`; buat, ubah draft, dan hapus draft butuh `workorder:write`; persetujuan butuh `workorder:approve`. Untuk Operator, BE hanya mengirim WO mesin yang dipegangnya; WO mesin lain dijawab 404. Nomor WO dibuat mock dengan format `PROD-YYYYMMDD-NNNN`.
+
+Mock membuat work order dalam status `DRAFT`. Hanya draft yang dapat diubah atau dihapus. Work order disetujui melalui `PATCH /work-orders/:id { "status": "APPROVED" }`; work order yang sudah disetujui tidak dapat diubah atau dihapus. Draft yang sudah memiliki sesi shift juga tidak dapat dihapus. Penghapusan draft adalah permanen; status `APPROVED` tidak bisa dibatalkan melalui endpoint ini.
 
 Bentuk baris **(asumsi)**: field WO ditambah ringkasan mesin dan item.
 

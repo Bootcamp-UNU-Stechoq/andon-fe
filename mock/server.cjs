@@ -7,6 +7,7 @@
  *   - Socket.IO namespace /production (mock/production.cjs) dan /andon (mock/andon.cjs)
  *
  * Variabel lingkungan (semuanya opsional):
+ *   MOCK_PORT=3001       port API tiruan (bawaan 3000)
  *   MOCK_TOKEN_TTL=60     umur token dalam detik (bawaan 28800 = 8 jam)
  *   MOCK_DROP_ACK=0.2     20% ack /production sengaja tidak dikirim setelah data tersimpan
  *   MOCK_AUTO_SHOOT=1     simulator otomatis untuk MC-03
@@ -24,7 +25,7 @@ const { z } = require('zod')
 const setupProduction = require('./production.cjs')
 const setupAndon = require('./andon.cjs')
 
-const PORT = 3000
+const PORT = Number(process.env.MOCK_PORT ?? 3000)
 const ALLOWED_ORIGIN = 'http://localhost:5173'
 const TOKEN_TTL_S = Number(process.env.MOCK_TOKEN_TTL ?? 28800)
 const DROP_ACK_RATE = Number(process.env.MOCK_DROP_ACK ?? 0)
@@ -41,6 +42,13 @@ if (!fs.existsSync(RUNTIME_FILE)) fs.copyFileSync(SEED_FILE, RUNTIME_FILE)
 
 const router = jsonServer.router(RUNTIME_FILE)
 const db = router.db
+const rolesWithoutStatus = db.get('roles').value()
+if (rolesWithoutStatus.some(role => typeof role.isActive !== 'boolean')) {
+  db.set('roles', rolesWithoutStatus.map(role => ({
+    ...role,
+    isActive: role.isActive ?? true
+  }))).write()
+}
 
 // ---------------------------------------------------------------------------
 // Error dan respons
@@ -100,7 +108,9 @@ function authenticate(token, { permissions }) {
   const user = db.get('users').find({ id: claims.sub }).value()
   if (!user || !user.isActive) throw new Error('TOKEN_INVALID')
 
-  const role = db.get('roles').find({ id: user.roleId }).value()?.name ?? null
+  const roleRecord = db.get('roles').find({ id: user.roleId }).value()
+  if (!roleRecord || roleRecord.isActive === false) throw new Error('TOKEN_INVALID')
+  const role = roleRecord.name
   return {
     id: user.id,
     name: user.name,
@@ -327,11 +337,11 @@ async function main() {
     if (!body) return
 
     const user = db.get('users').find({ email: body.email.toLowerCase() }).value()
-    if (!user || user.password !== body.password || !user.isActive) {
+    const role = user && db.get('roles').find({ id: user.roleId }).value()
+    if (!user || user.password !== body.password || !user.isActive || !role || role.isActive === false) {
       return sendError(res, 401, 'INVALID_CREDENTIALS', 'Email atau kata sandi salah')
     }
-    const role = db.get('roles').find({ id: user.roleId }).value()?.name ?? null
-    res.json({ data: { token: signToken(user), user: { id: user.id, name: user.name, role } } })
+    res.json({ data: { token: signToken(user), user: { id: user.id, name: user.name, role: role.name } } })
   })
 
   // Semua rute di bawah ini wajib membawa token yang masih berlaku
@@ -366,6 +376,86 @@ async function main() {
     const conflict = shiftConflict(shift)
     if (conflict) return sendError(res, 409, conflict.code, conflict.message)
     req.body = shift
+    next()
+  })
+
+  const roleSchema = z.object({
+    name: z.string().trim().min(1, 'Nama role wajib diisi'),
+    description: z.string().trim().min(1, 'Deskripsi wajib diisi'),
+    isActive: z.boolean().default(true)
+  })
+
+  api.post('/roles', requirePermission('masterdata:write'), (req, res, next) => {
+    const role = validate(roleSchema, req.body, res)
+    if (!role) return
+    const exists = db.get('roles').find(row => row.name.toLowerCase() === role.name.toLowerCase()).value()
+    if (exists) return sendError(res, 409, 'ROLE_NAME_TAKEN', 'Nama role sudah digunakan')
+    req.body = role
+    next()
+  })
+
+  api.patch('/roles/:id', requirePermission('masterdata:write'), (req, res, next) => {
+    const id = Number(req.params.id)
+    const current = db.get('roles').find({ id }).value()
+    if (!current) return sendError(res, 404, 'NOT_FOUND', 'Role tidak ditemukan')
+
+    const role = validate(roleSchema, { ...current, ...req.body }, res)
+    if (!role) return
+    const exists = db.get('roles').find(row => row.id !== id && row.name.toLowerCase() === role.name.toLowerCase()).value()
+    if (exists) return sendError(res, 409, 'ROLE_NAME_TAKEN', 'Nama role sudah digunakan')
+    if (current.isActive !== false && !role.isActive) {
+      const assigned = db.get('users').find({ roleId: id, isActive: true }).value()
+      if (assigned) return sendError(res, 409, 'ROLE_IN_USE', 'Pindahkan atau nonaktifkan user dengan role ini terlebih dahulu')
+    }
+    req.body = role
+    next()
+  })
+
+  const userSchema = z.object({
+    name: z.string().trim().min(1, 'Nama wajib diisi'),
+    email: z.email('Masukkan email yang valid').transform(value => value.toLowerCase()),
+    password: z.string().min(8, 'Kata sandi minimal 8 karakter'),
+    roleId: z.number().int().positive('Role wajib dipilih'),
+    machineIds: z.array(z.number().int().positive()),
+    isActive: z.boolean().default(true)
+  })
+  const userUpdateSchema = userSchema.extend({
+    password: z.string().min(8, 'Kata sandi minimal 8 karakter').optional()
+  })
+
+  function validateUserRelations(user, res) {
+    const role = db.get('roles').find({ id: user.roleId, isActive: true }).value()
+    if (!role) {
+      sendError(res, 400, 'VALIDATION_ERROR', 'Role tidak aktif atau tidak ditemukan')
+      return false
+    }
+    const machines = db.get('machines').value()
+    if (user.machineIds.some(id => !machines.some(machine => machine.id === id && machine.isActive))) {
+      sendError(res, 400, 'VALIDATION_ERROR', 'Pilih mesin yang masih aktif')
+      return false
+    }
+    return true
+  }
+
+  api.post('/users', requirePermission('masterdata:write'), (req, res, next) => {
+    const user = validate(userSchema, req.body, res)
+    if (!user || !validateUserRelations(user, res)) return
+    const exists = db.get('users').find(row => row.email.toLowerCase() === user.email).value()
+    if (exists) return sendError(res, 409, 'EMAIL_TAKEN', 'Email sudah digunakan')
+    req.body = user
+    next()
+  })
+
+  api.patch('/users/:id', requirePermission('masterdata:write'), (req, res, next) => {
+    const id = Number(req.params.id)
+    const current = db.get('users').find({ id }).value()
+    if (!current) return sendError(res, 404, 'NOT_FOUND', 'User tidak ditemukan')
+
+    const user = validate(userUpdateSchema, { ...current, ...req.body }, res)
+    if (!user || !validateUserRelations(user, res)) return
+    const exists = db.get('users').find(row => row.id !== id && row.email.toLowerCase() === user.email).value()
+    if (exists) return sendError(res, 409, 'EMAIL_TAKEN', 'Email sudah digunakan')
+    req.body = user
     next()
   })
 
@@ -407,8 +497,16 @@ async function main() {
   api.get('/work-orders', requirePermission('workorder:read'), (req, res) => {
     const page = Math.max(Number(req.query.page) || 1, 1)
     const limit = Math.min(Math.max(Number(req.query.limit) || 20, 1), 100)
+    const search = String(req.query.search ?? '').trim().toLowerCase()
     const rows = visibleWorkOrders(req.user)
       .filter(row => !req.query.status || row.status === req.query.status)
+      .filter((row) => {
+        if (!search) return true
+        const machine = db.get('machines').find({ id: row.machineId }).value()
+        const item = db.get('items').find({ id: row.itemId }).value()
+        return [row.number, machine?.code, machine?.name, item?.partNumber, item?.partName]
+          .some(value => String(value ?? '').toLowerCase().includes(search))
+      })
       .value()
     res.json({
       data: rows.slice((page - 1) * limit, page * limit).map(presentWorkOrder),
@@ -420,6 +518,79 @@ async function main() {
     const workOrder = visibleWorkOrders(req.user).find({ id: Number(req.params.id) }).value()
     if (!workOrder) return sendError(res, 404, 'NOT_FOUND', 'Work order tidak ditemukan')
     res.json({ data: presentWorkOrder(workOrder) })
+  })
+
+  const workOrderSchema = z.object({
+    productionDate: z.string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/, 'Tanggal produksi harus YYYY-MM-DD')
+      .refine((value) => {
+        const date = new Date(`${value}T00:00:00Z`)
+        return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value
+      }, 'Tanggal produksi tidak valid'),
+    machineId: z.number().int().positive('Mesin wajib dipilih'),
+    itemId: z.number().int().positive('Item wajib dipilih'),
+    planQty: z.number().int().positive('Jumlah rencana harus lebih besar dari 0')
+  })
+
+  function validateWorkOrderRelations(workOrder, res) {
+    const machine = db.get('machines').find({ id: workOrder.machineId, isActive: true }).value()
+    const item = db.get('items').find({ id: workOrder.itemId, isActive: true }).value()
+    if (!machine || !item) {
+      sendError(res, 400, 'VALIDATION_ERROR', 'Pilih mesin dan item yang masih aktif')
+      return false
+    }
+    return true
+  }
+
+  api.post('/work-orders', requirePermission('workorder:write'), (req, res) => {
+    const body = validate(workOrderSchema, req.body, res)
+    if (!body || !validateWorkOrderRelations(body, res)) return
+
+    const datePart = body.productionDate.replaceAll('-', '')
+    const prefix = `PROD-${datePart}-`
+    const sequence = db.get('workOrders')
+      .value()
+      .filter(row => row.number.startsWith(prefix))
+      .reduce((max, row) => Math.max(max, Number(row.number.slice(prefix.length)) || 0), 0) + 1
+    const workOrder = {
+      id: db.get('workOrders').value().reduce((max, row) => Math.max(max, row.id), 0) + 1,
+      number: `${prefix}${String(sequence).padStart(4, '0')}`,
+      ...body,
+      status: 'DRAFT'
+    }
+    db.get('workOrders').push(workOrder).write()
+    res.status(201).json({ data: presentWorkOrder(workOrder) })
+  })
+
+  api.patch('/work-orders/:id', (req, res) => {
+    const id = Number(req.params.id)
+    const current = db.get('workOrders').find({ id }).value()
+    if (!current) return sendError(res, 404, 'NOT_FOUND', 'Work order tidak ditemukan')
+
+    if (req.body.status === 'APPROVED') {
+      if (!req.user.permissions.includes('workorder:approve')) return sendError(res, 403, 'FORBIDDEN')
+      if (current.status !== 'DRAFT') return sendError(res, 409, 'INVALID_TRANSITION', 'Hanya work order DRAFT yang dapat disetujui')
+      const updated = db.get('workOrders').find({ id }).assign({ status: 'APPROVED' }).write()
+      return res.json({ data: presentWorkOrder(updated) })
+    }
+
+    if (!req.user.permissions.includes('workorder:write')) return sendError(res, 403, 'FORBIDDEN')
+    if (current.status !== 'DRAFT') return sendError(res, 409, 'INVALID_TRANSITION', 'Work order yang sudah disetujui tidak dapat diubah')
+    const body = validate(workOrderSchema, { ...current, ...req.body }, res)
+    if (!body || !validateWorkOrderRelations(body, res)) return
+    const updated = db.get('workOrders').find({ id }).assign(body).write()
+    res.json({ data: presentWorkOrder(updated) })
+  })
+
+  api.delete('/work-orders/:id', requirePermission('workorder:write'), (req, res) => {
+    const id = Number(req.params.id)
+    const workOrder = db.get('workOrders').find({ id }).value()
+    if (!workOrder) return sendError(res, 404, 'NOT_FOUND', 'Work order tidak ditemukan')
+    if (workOrder.status !== 'DRAFT') return sendError(res, 409, 'INVALID_TRANSITION', 'Hanya work order DRAFT yang dapat dihapus')
+    const hasSession = db.get('shiftSessions').find({ workOrderId: id }).value()
+    if (hasSession) return sendError(res, 409, 'WORK_ORDER_IN_USE', 'Work order yang sudah memiliki sesi shift tidak dapat dihapus')
+    db.get('workOrders').remove({ id }).write()
+    res.json({ data: workOrder })
   })
 
   // -------------------------------------------------------------------------
