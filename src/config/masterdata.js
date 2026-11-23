@@ -31,7 +31,7 @@ export const MASTERDATA_CONFIG = {
     singular: 'mesin',
     icon: 'i-lucide-cog',
     fields: [
-      { key: 'code', label: 'Kode mesin', pattern: /^MC-/, placeholder: 'Contoh: MC-01' },
+      { key: 'code', label: 'Kode mesin', readonlyOnEdit: true, pattern: /^MC-/, placeholder: 'Contoh: MC-01' },
       { key: 'name', label: 'Nama mesin', placeholder: 'Contoh: Press 01' },
       { key: 'line', label: 'Lini produksi', placeholder: 'Contoh: Line A' },
       { key: 'itemIds', label: 'Item yang dapat diproduksi', type: 'multi-select', lookup: '/items' }

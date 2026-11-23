@@ -1,6 +1,6 @@
 <script setup>
-import MasterdataCrud from '../../components/MasterdataCrud.vue'
-import { MASTERDATA_CONFIG } from '../../config/masterdata'
+import MasterdataCrud from '../../../components/MasterdataCrud.vue'
+import { MASTERDATA_CONFIG } from '../../../config/masterdata'
 
 definePage({ meta: { permission: 'masterdata:read' } })
 

@@ -327,13 +327,31 @@ async function generate() {
 
   <UModal v-model:open="createOpen" title="Tambah draft work order">
     <template #body>
-      <UAlert v-if="optionsError" color="error" title="Masterdata gagal dimuat" :description="optionsError" />
-      <UForm v-else ref="draftForm" :state="draft" :schema="draftSchema" class="space-y-4" @submit="createDraft">
+      <UAlert
+        v-if="optionsError"
+        color="error"
+        title="Masterdata gagal dimuat"
+        :description="optionsError"
+      />
+      <UForm
+        v-else
+        ref="draftForm"
+        :state="draft"
+        :schema="draftSchema"
+        class="space-y-4"
+        @submit="createDraft"
+      >
         <UFormField name="productionDate" label="Tanggal produksi" required>
           <UInput v-model="draft.productionDate" type="date" class="w-full" />
         </UFormField>
         <UFormField name="shiftId" label="Shift" required>
-          <USelect v-model="draft.shiftId" :items="shifts" value-key="value" :loading="loadingOptions" class="w-full" />
+          <USelect
+            v-model="draft.shiftId"
+            :items="shifts"
+            value-key="value"
+            :loading="loadingOptions"
+            class="w-full"
+          />
         </UFormField>
         <UFormField name="machineId" label="Mesin" required>
           <USelect
@@ -346,12 +364,23 @@ async function generate() {
           />
         </UFormField>
         <UFormField name="itemId" label="Part" required>
-          <USelect v-model="draft.itemId" :items="machineItems" value-key="value" :disabled="!draft.machineId" class="w-full" />
+          <USelect
+            v-model="draft.itemId"
+            :items="machineItems"
+            value-key="value"
+            :disabled="!draft.machineId"
+            class="w-full"
+          />
         </UFormField>
         <UFormField name="planQty" label="Jumlah rencana" required>
           <UInputNumber v-model="draft.planQty" :min="1" class="w-full" />
         </UFormField>
-        <UButton type="submit" label="Simpan sebagai draft" :loading="savingDraft" :disabled="loadingOptions" />
+        <UButton
+          type="submit"
+          label="Simpan sebagai draft"
+          :loading="savingDraft"
+          :disabled="loadingOptions"
+        />
       </UForm>
     </template>
   </UModal>

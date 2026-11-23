@@ -69,6 +69,8 @@ Variabel lingkungan ditulis sebelum perintah, misalnya `MOCK_TOKEN_TTL=60 pnpm m
 | `/masterdata/{machines,items,abnormalities,production-setups,defects,roles}` | Daftar, cari, filter status, serta tambah, ubah, dan nonaktifkan untuk Admin | `masterdata:read` | P05 |
 | `/masterdata/users` | Daftar dan kelola pengguna, NIK, peran, dan penugasan mesin | `user:read` | P05 |
 | `/masterdata/shifts` | **CRUD acuan**: daftar, cari, filter, paginasi, tambah/ubah, nonaktifkan, error 400/409 per field | `masterdata:read` | P05–P06 |
+| `/masterdata/machines/:id` | Detail relasi mesin–item dan form ubah yang dipakai bersama daftar mesin | `masterdata:read` | P03 |
+| `/latihan/counter` | Penghitung latihan dengan judul dari mesin yang dipilih di detail | `masterdata:read` | P03 |
 | `/contoh/antrean` | Start shift (REST), Shoot dan abnormality lewat Socket.IO dengan antrean `localStorage` | `production:operate` | P06–P07 |
 | `/plans/upload` | Unggah rencana bulanan dua langkah: pratinjau per baris, simpan terkunci bila ada baris bermasalah | `workorder:write` | P06 |
 | `/work-orders` | Daftar WO, tambah draft manual, badge status, aksi sesuai status dan izin, `ReasonModal` untuk tolak/batal, bentuk WO dari rencana | `workorder:read` | P06 |
