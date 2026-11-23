@@ -87,9 +87,58 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
+    '/masterdata/abnormalities': RouteRecordInfo<
+      '/masterdata/abnormalities',
+      '/masterdata/abnormalities',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/masterdata/defects': RouteRecordInfo<
+      '/masterdata/defects',
+      '/masterdata/defects',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/masterdata/items': RouteRecordInfo<
+      '/masterdata/items',
+      '/masterdata/items',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/masterdata/machines': RouteRecordInfo<
+      '/masterdata/machines',
+      '/masterdata/machines',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/masterdata/production-setups': RouteRecordInfo<
+      '/masterdata/production-setups',
+      '/masterdata/production-setups',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/masterdata/roles': RouteRecordInfo<
+      '/masterdata/roles',
+      '/masterdata/roles',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
     '/masterdata/shifts': RouteRecordInfo<
       '/masterdata/shifts',
       '/masterdata/shifts',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/masterdata/users': RouteRecordInfo<
+      '/masterdata/users',
+      '/masterdata/users',
       Record<never, never>,
       Record<never, never>,
       | never
@@ -199,9 +248,65 @@ declare module 'vue-router/auto-routes' {
       pathParamNames:
         | never
     }
+    'src/pages/masterdata/abnormalities.vue': {
+      routes:
+        | '/masterdata/abnormalities'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
+    'src/pages/masterdata/defects.vue': {
+      routes:
+        | '/masterdata/defects'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
+    'src/pages/masterdata/items.vue': {
+      routes:
+        | '/masterdata/items'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
+    'src/pages/masterdata/machines.vue': {
+      routes:
+        | '/masterdata/machines'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
+    'src/pages/masterdata/production-setups.vue': {
+      routes:
+        | '/masterdata/production-setups'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
+    'src/pages/masterdata/roles.vue': {
+      routes:
+        | '/masterdata/roles'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
     'src/pages/masterdata/shifts.vue': {
       routes:
         | '/masterdata/shifts'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
+    'src/pages/masterdata/users.vue': {
+      routes:
+        | '/masterdata/users'
       views:
         | never
       pathParamNames:

@@ -34,7 +34,7 @@ Buka http://localhost:5173 lalu masuk dengan salah satu akun contoh. Semua akun 
 | `operator@contoh.id` | Operator (MC-01, MC-02) | Operator Playground | masterdata (baca), work order mesinnya, production |
 | `display@contoh.id` | Display | Andon | andon |
 
-Token login berlaku **8 jam** dan tidak ada refresh token. Setelah token habis, pengguna diarahkan ke halaman login lalu kembali ke halaman asal.
+Backend memakai refresh token dalam cookie HttpOnly. Saat access token habis, dashboard memperbarui sesi dan mengulang request. Jika sesi berakhir, pengguna diarahkan ke login dan antrean produksi tetap tersimpan. API tiruan memakai access token saja.
 
 ### Semua perintah
 
@@ -66,10 +66,12 @@ Variabel lingkungan ditulis sebelum perintah, misalnya `MOCK_TOKEN_TTL=60 pnpm m
 | URL | Pola | Izin | Pertemuan |
 | --- | --- | --- | --- |
 | `/login` | UForm + Zod, error dari API, kembali ke `?redirect=` | publik | P05 |
+| `/masterdata/{machines,items,abnormalities,production-setups,defects,roles}` | Daftar, cari, filter status, serta tambah, ubah, dan nonaktifkan untuk Admin | `masterdata:read` | P05 |
+| `/masterdata/users` | Daftar dan kelola pengguna, NIK, peran, dan penugasan mesin | `user:read` | P05 |
 | `/masterdata/shifts` | **CRUD acuan**: daftar, cari, filter, paginasi, tambah/ubah, nonaktifkan, error 400/409 per field | `masterdata:read` | P05–P06 |
 | `/contoh/antrean` | Start shift (REST), Shoot dan abnormality lewat Socket.IO dengan antrean `localStorage` | `production:operate` | P06–P07 |
 | `/plans/upload` | Unggah rencana bulanan dua langkah: pratinjau per baris, simpan terkunci bila ada baris bermasalah | `workorder:write` | P06 |
-| `/work-orders` | Daftar WO, badge status, aksi sesuai status dan izin, `ReasonModal` untuk tolak/batal, bentuk WO dari rencana | `workorder:read` | P06 |
+| `/work-orders` | Daftar WO, tambah draft manual, badge status, aksi sesuai status dan izin, `ReasonModal` untuk tolak/batal, bentuk WO dari rencana | `workorder:read` | P06 |
 | `/work-orders/1` | Detail WO dan riwayat status | `workorder:read` | P06 |
 | `/playground` | Operator Playground di layout kiosk: pilih WO, start shift, `join`, Shoot (ack), auto-shoot, finish shift | `production:operate` | P06–P07 |
 | `/andon/MC-01` | Keadaan penuh + perubahan realtime (`/andon`) di layout kiosk; `?debug=1` menampilkan latensi | `andon:read` | P09 |

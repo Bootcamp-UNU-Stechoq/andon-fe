@@ -66,7 +66,7 @@ Pesan berbahasa Indonesia. FE menormalkannya menjadi `ApiError { status, code, m
 | POST | `/auth/login` | `{ email, password }` | `{ data: { token, user: { id, name, role } } }` |
 | GET | `/auth/me` | | `{ data: { id, name, role, permissions } }` |
 
-- Satu access token JWT berumur **8 jam**, **tanpa refresh token**. Token habis = login ulang.
+- Backend mengirim access token dan cookie HttpOnly untuk `POST /auth/refresh` dan `POST /auth/logout`. API tiruan memakai access token dengan umur bawaan 8 jam. Dashboard memakai cookie untuk memperbarui sesi backend.
 - FE menyimpan token di `localStorage` (kunci `andon.token`) agar layar kiosk tetap login setelah dimuat ulang. Risiko dan mitigasinya ditulis di `src/stores/auth.js`.
 - Peran ditulis persis seperti di BE: `Operator`, `Supervisor`, `Admin`, `Display`.
 - Endpoint dan halaman memeriksa **izin** berbentuk `modul:aksi`, bukan nama peran.
@@ -115,13 +115,21 @@ PATCH /shifts/:id
 - Validasi (400 `VALIDATION_ERROR`): nama wajib; jam `HH:mm`; jam mulai ≠ jam selesai; `breakMinutes` bilangan bulat ≥ 0 dan lebih kecil dari durasi shift.
 - Bentrok (409): `SHIFT_NAME_TAKEN` bila nama sudah dipakai (tidak peka huruf besar/kecil); `SHIFT_OVERLAP` bila jam bertumpang tindih dengan shift **aktif** lain, termasuk lintas tengah malam. BE belum menyebut field pada 409, jadi halaman memetakan kode ke field (`SHIFT_NAME_TAKEN → name`, `SHIFT_OVERLAP → startTime`).
 
+### Field masterdata tambahan
+
+- Mesin memakai `itemIds` untuk daftar item yang bisa diproduksi.
+- Abnormality memakai `causeGroup`: `MAN`, `MACHINE`, `MATERIAL`, `METHOD`, atau `ENVIRONMENT`.
+- Setup produksi memakai `standardMinutes` (bilangan bulat positif), dan defect memakai `action` (`REWORK` atau `SCRAP`).
+- User memakai `nik`, `name`, `email`, `roleId`, dan `machineIds`. Kata sandi wajib saat membuat user (minimal 8 karakter), opsional ketika mengubah, dan tidak dikirim dalam respons. Daftar dan detail pengguna memerlukan `user:read`.
+- Role yang masih dipakai oleh user aktif tidak dapat dinonaktifkan (`409 ROLE_IN_USE`).
+
 ## 4. Work order (BE P6)
 
 Butuh `workorder:read` untuk membaca. Untuk Operator, BE hanya mengirim WO mesin yang dipegangnya; WO mesin lain dijawab 404. FE tidak boleh menyaring sendiri dengan `machineId`. Nomor WO berformat `PROD-YYYYMMDD-NNNN` dan dibuat BE.
 
 | Metode | Path | Izin | Body | Respons |
 | --- | --- | --- | --- | --- |
-| GET | `/work-orders?status=&productionDate=&search=&page=&limit=` | `workorder:read` | | daftar WO; `search` mencari nomor WO |
+| GET | `/work-orders?status=&productionDate=&search=&page=&limit=` | `workorder:read` | | daftar WO; `search` mencari nomor WO, mesin, atau part |
 | GET | `/work-orders/:id` | `workorder:read` | | WO + `history` |
 | POST | `/work-orders` | `workorder:write` | `{ productionDate, shiftId, machineId, itemId, planQty, plannedCtSec?, plannedDandoriMin? }` | `201` WO berstatus `DRAFT` |
 | POST | `/work-orders/generate` | `workorder:write` | `{ productionDate }` | `201 { data: [WO], meta: { created, skipped } }` |
