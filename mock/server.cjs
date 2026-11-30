@@ -874,7 +874,7 @@ async function main() {
   const defectSchema = z.object({
     defectId: z.number({ error: 'Jenis defect wajib dipilih' }).int(),
     qty: z.number({ error: 'Jumlah wajib diisi' }).int('Harus bilangan bulat').min(1, 'Jumlah minimal 1'),
-    note: z.string().max(200, 'Catatan maksimal 200 karakter').optional()
+    note: z.string().trim().max(500, 'Catatan maksimal 500 karakter').nullish()
   })
 
   // Sesi di mesin yang dipegang pengguna; mesin lain dijawab 404 seperti BE
@@ -939,23 +939,31 @@ async function main() {
     const body = validate(defectSchema, req.body, res)
     if (!body) return
 
-    if (!db.get('defects').find({ id: body.defectId }).value()) {
-      return sendError(res, 404, 'NOT_FOUND', 'Jenis defect tidak ditemukan')
+    const defect = db.get('defects').find({ id: body.defectId, isActive: true }).value()
+    if (!defect) {
+      return sendError(res, 400, 'VALIDATION_ERROR', 'Jenis defect tidak ditemukan atau nonaktif',
+        [{ path: ['defectId'], message: 'Jenis defect tidak ditemukan atau nonaktif' }])
     }
-    const output = db.get('cycles').filter({ shiftSessionId: session.id }).size().value()
-    const ngSoFar = db.get('sessionDefects').filter({ shiftSessionId: session.id }).sumBy('qty').value()
-    if (ngSoFar + body.qty > output) {
-      return sendError(res, 422, 'NG_EXCEEDS_ACTUAL', `Total NG (${ngSoFar + body.qty}) melebihi output aktual (${output})`)
+    const actual = db.get('cycles').filter({ shiftSessionId: session.id }).size().value()
+    const ng = db.get('sessionDefects').filter({ shiftSessionId: session.id }).sumBy('qty').value() ?? 0
+    if (ng + body.qty > actual) {
+      const maxQty = Math.max(0, actual - ng)
+      return sendError(res, 422, 'NG_EXCEEDS_ACTUAL', `NG melebihi actual. NG maksimal ${maxQty} pcs (actual ${actual}, NG tercatat ${ng})`,
+        { actual, ng, maxQty })
     }
 
+    const now = new Date().toISOString()
     const record = {
       id: crypto.randomUUID(),
       shiftSessionId: session.id,
-      ...body,
-      createdAt: new Date().toISOString()
+      defectId: body.defectId,
+      qty: body.qty,
+      note: body.note || null,
+      occurredAt: now,
+      createdAt: now
     }
     db.get('sessionDefects').push(record).write()
-    res.status(201).json({ data: record })
+    res.status(201).json({ data: { ...record, ngTotal: ng + body.qty, defect: { id: defect.id, code: defect.code, name: defect.name } } })
   })
 
   // -------------------------------------------------------------------------

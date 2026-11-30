@@ -169,14 +169,14 @@ Start shift, finish shift, dan input NG lewat REST. Shoot dan perubahan keadaan 
 | POST | `/shift-sessions/:id/finish` | | sesi dengan `finishedAt` |
 | GET | `/shift-sessions/:id` | | sesi |
 | GET | `/shift-sessions?open=true` | | daftar sesi yang masih terbuka di mesin pengguna (P07: melanjutkan sesi) |
-| POST | `/shift-sessions/:id/defects` (P07) | `{ defectId, qty, note? }` | `201 { data: { id, shiftSessionId, defectId, qty, note, createdAt } }` |
+| POST | `/shift-sessions/:id/defects` (P07) | `{ defectId, qty, note? }` | `201 { data: { id, shiftSessionId, defectId, qty, note, occurredAt, createdAt, ngTotal, defect: { id, code, name } } }` |
 
-Bentuk sesi: `{ id, workOrderId, machineId, operatorId, startedAt, finishedAt, state, stateSince, output, workOrder }` (`workOrder` berbentuk seperti bagian 4).
+Bentuk sesi: `{ id, workOrderId, machineId, operatorId, startedAt, finishedAt, state, stateSince, output, ng, totals, workOrder }` (`workOrder` berbentuk seperti bagian 4). `ng` = total NG; `totals` = `{ STOP, BREAK, SETUP }` detik keadaan yang **sudah selesai** (keadaan yang sedang berjalan dihitung dari `state` + `stateSince`). Keduanya dipakai Playground untuk memulihkan panel ringkasan setelah muat ulang.
 
 - Start shift: WO harus `APPROVED` (selain itu `409 INVALID_TRANSITION`). WO menjadi `IN_PROGRESS`, keadaan mesin `RUNNING`, `output` 0.
 - `409 MACHINE_BUSY` bila mesin sudah punya sesi terbuka; `details: { shiftSessionId }` berisi sesi itu.
 - Finish shift: WO menjadi `FINISHED`, keadaan `IDLE`. `409 SESSION_CLOSED` untuk sesi yang sudah diakhiri.
-- `422 NG_EXCEEDS_ACTUAL` bila total NG melebihi output.
+- Input NG: `422 NG_EXCEEDS_ACTUAL` bila total NG melebihi output; pesan berisi sisa maksimal ("NG maksimal 3 pcs …"), `details: { actual, ng, maxQty }`. Defect tidak ada atau nonaktif: `400 VALIDATION_ERROR` di field `defectId`. Sesi sudah ditutup: `409 SESSION_CLOSED`.
 
 ## 5a. Rencana bulanan (BE P6)
 
@@ -210,16 +210,17 @@ Izin `production:operate`.
 
 | Event (klien → server) | Payload | Ack sukses |
 | --- | --- | --- |
-| `join` | `{ shiftSessionId }` | `{ ok: true, output, state, since }` (angka dan keadaan terkini sesi) |
+| `join` | `{ shiftSessionId }` | `{ ok: true, output, ng, state, since, totals }` (angka dan keadaan terkini sesi) |
 | `shoot` | `{ messageId, shiftSessionId, occurredAt }` | `{ ok: true, output }` (output mutlak, bukan selisih) |
 | `state` | `{ messageId, shiftSessionId, event, occurredAt, abnormalityId?, productionSetupId? }` | `{ ok: true, state, since, duplicate? }` |
 
 - `event`: `ABNORMALITY_START` (wajib `abnormalityId`), `ABNORMALITY_END`, `BREAK_START`, `BREAK_END`, `SETUP_START` (wajib `productionSetupId`), `SETUP_END`.
 - `messageId` (UUID) dan `occurredAt` dibuat FE **saat tombol ditekan**. Server idempoten terhadap `messageId`: kiriman ganda dijawab sama seperti kiriman pertama (mock menambahkan `duplicate: true`, juga pada ack `shoot`). Server baru mengirim ack setelah data tersimpan.
-- Kode ack gagal: `INVALID_TRANSITION`, `MACHINE_NOT_RUNNING` (Shoot saat bukan `RUNNING`), `SESSION_CLOSED`, `INVALID_TIME` (waktu di masa depan atau sebelum shift dimulai), `LATE_EVENT` (terjadi sebelum keadaan berjalan dimulai), `VALIDATION_ERROR`, `NOT_FOUND`.
-- Event satu mesin diproses berurutan.
+- Kode ack gagal: `INVALID_TRANSITION` (`details: { state, event }`), `MACHINE_NOT_RUNNING` (Shoot yang `occurredAt`-nya tidak jatuh di segmen `RUNNING`; Shoot terlambat yang jatuh di segmen `RUNNING` sebelumnya tetap diterima), `SESSION_CLOSED`, `INVALID_TIME` (lebih dari 60 detik di masa depan, atau lebih dari 60 detik sebelum shift dimulai), `LATE_EVENT` (event `state` yang lebih awal dari keadaan berjalan), `VALIDATION_ERROR`, `NOT_FOUND` (sesi, atau jenis abnormality/setup tidak ada atau nonaktif).
+- Event satu sesi diproses berurutan sesuai urutan datang. Event tanpa fungsi ack diabaikan BE.
+- Penolakan dicatat BE di tabel `ingest_errors`.
 
-Tabel transisi keadaan **(asumsi, cocokkan dengan tabel BE P7)**:
+Tabel transisi keadaan (final, sama dengan `STATE_RULES` BE P7 dan `NEXT_STATE` di `src/config/machineActions.js`):
 
 | Keadaan | Event yang sah → keadaan baru |
 | --- | --- |
@@ -324,4 +325,4 @@ Dibawa ke BE sebelum P04, 2 Nov (sama dengan butir 2–8 di `docs/KEPUTUSAN.md`)
 6. Event Change Part (2.9): belum dibuat di starter repo. (Bagus, paling lambat 16 Nov)
 7. Ekspor spreadsheet di FE (SheetJS) atau BE? (Rosa dan Safiar, sebelum P10)
 8. ~~Cara Playground melanjutkan sesi terbuka setelah dimuat ulang.~~ Terjawab BE P6: `GET /shift-sessions?open=true`, `GET /shift-sessions/:id`, dan `details.shiftSessionId` pada `MACHINE_BUSY`; ack `join` membawa `output`, `state`, `since`.
-9. Tabel transisi keadaan mesin final (BE P7). Keadaan awal setelah start shift sudah ditetapkan BE P6: `RUNNING`.
+9. ~~Tabel transisi keadaan mesin final (BE P7).~~ Terjawab BE P7: tabel di bagian 7 tanpa perubahan; ack `join` dan detail sesi membawa `ng` dan `totals`.

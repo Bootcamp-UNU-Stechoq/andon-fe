@@ -75,7 +75,7 @@ Variabel lingkungan ditulis sebelum perintah, misalnya `MOCK_TOKEN_TTL=60 pnpm m
 | `/plans/upload` | Unggah rencana bulanan dua langkah: pratinjau per baris, simpan terkunci bila ada baris bermasalah | `workorder:write` | P06 |
 | `/work-orders` | Daftar WO, tambah draft manual, badge status, aksi sesuai status dan izin, `ReasonModal` untuk tolak/batal, bentuk WO dari rencana | `workorder:read` | P06 |
 | `/work-orders/1` | Detail WO dan riwayat status | `workorder:read` | P06 |
-| `/playground` | Operator Playground di layout kiosk: pilih WO, start shift, `join`, Shoot (ack), auto-shoot, finish shift | `production:operate` | P06–P07 |
+| `/playground` | Operator Playground di layout kiosk: pilih WO atau lanjutkan shift terbuka, start shift, Shoot dan auto-shoot lewat antrean, abnormality/break/dandori (`ReasonPicker`), input NG (`NgModal`), panel ringkasan, finish shift terkunci selama antrean belum kosong; `?debug=1` menampilkan panel debug | `production:operate` | P06–P07 |
 | `/andon/MC-01` | Keadaan penuh + perubahan realtime (`/andon`) di layout kiosk; `?debug=1` menampilkan latensi | `andon:read` | P09 |
 | `/contoh/grafik` | Galeri `ChartBase`: produktivitas, Pareto, downtime, Planning | login | P09–P10 |
 | `/analytics` | Filter bersama tersinkron URL, laporan produktivitas, KpiCard, ekspor xlsx | `analytics:read` | P10 |
@@ -129,11 +129,13 @@ src/
   components/
     ChartBase.vue     pembungkus grafik ECharts, ikut mode terang/gelap
     KpiCard.vue       kartu angka KPI dengan target dan arah perubahan
-    StatusBadge.vue   keadaan mesin: warna + ikon + teks
+    StatusBadge.vue   keadaan mesin: warna + ikon + teks, durasi berjalan dan "Menunggu server" (P07)
     DateRangeFilter.vue  pemilih rentang tanggal dengan preset, maksimal 92 hari
     ConnectionBadge.vue  penanda koneksi socket dan jumlah antrean
     UserMenu.vue      menu pengguna (tema, keluar)
     ReasonModal.vue   modal alasan wajib (tolak dan batalkan WO)
+    ReasonPicker.vue  pemilih jenis abnormality/dandori layar penuh (Playground)
+    NgModal.vue       input NG lewat REST; pesan 422 tampil apa adanya
   composables/
     useCrudList.js    daftar + paginasi + pencarian, tersinkron ke URL
     useEventQueue.js  antrean event Playground yang belum di-ack
@@ -157,6 +159,7 @@ src/
   utils/
     date.js           UTC → WIB, shift lintas tengah malam, tanggal produksi
     format.js         angka, persen dari pecahan, durasi, pcs
+    shiftSummary.js   ringkasan shift Playground (tampilan operator, bukan OEE resmi)
     formErrors.js     ApiError → error field UForm
     export.js         ekspor tabel ke xlsx
   App.vue             komponen akar
@@ -173,6 +176,7 @@ docs/
   KONTRAK-API.md      kontrak yang dipakai mock, dengan tanda asumsi
   KEPUTUSAN.md        keputusan saat membangun repo ini
   CATATAN-P06.md      untuk pemateri: kode PDF P06 → kode di starter ini
+  CATATAN-P07.md      untuk pemateri: kode PDF P07 → kode di starter ini
   contoh/             berkas rencana bulanan contoh (bersih dan bermasalah), salinan dari repo BE
   referensi-template/ komponen template asli sebagai bahan acuan
 ```
