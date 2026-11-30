@@ -105,6 +105,23 @@ const {
   onReject
 })
 
+// Ack Shoot biasanya datang dalam puluhan milidetik. Penanda antrean
+// ("Menunggu server", "N belum terkirim", Finish terkunci) baru ditampilkan
+// bila antrean bertahan lebih dari PENDING_VISIBLE_MS, atau langsung saat
+// terputus. Tanpa jeda ini, setiap Shoot membuat penanda berkedip dan bilah
+// atas bergeser. Penjaga finish tetap memakai pendingCount yang sebenarnya.
+const PENDING_VISIBLE_MS = 1000
+const pendingVisible = ref(false)
+let pendingTimer = null
+
+watch([pendingCount, connected], ([count, isConnected]) => {
+  clearTimeout(pendingTimer)
+  pendingTimer = null
+  if (count === 0) pendingVisible.value = false
+  else if (!isConnected) pendingVisible.value = true
+  else if (!pendingVisible.value) pendingTimer = setTimeout(() => { pendingVisible.value = true }, PENDING_VISIBLE_MS)
+}, { immediate: true })
+
 const shown = computed(() => (session.value
   ? projectState(confirmed.value, pendingItems.value)
   : { state: 'IDLE', since: null }))
@@ -390,7 +407,11 @@ onMounted(async () => {
   }
 })
 
-onUnmounted(stopAuto) // listener socket dilepas useSocket di dalam useEventQueue
+onUnmounted(() => {
+  stopAuto()
+  clearTimeout(pendingTimer)
+  // listener socket dilepas useSocket di dalam useEventQueue
+})
 </script>
 
 <template>
@@ -405,10 +426,10 @@ onUnmounted(stopAuto) // listener socket dilepas useSocket di dalam useEventQueu
       <StatusBadge
         :state="shown.state"
         :since="session ? shown.since : null"
-        :waiting="session !== null && pendingCount > 0"
+        :waiting="session !== null && pendingVisible"
         size="xl"
       />
-      <ConnectionBadge :connected="connected" :pending-count="session ? pendingCount : null" size="xl" />
+      <ConnectionBadge :connected="connected" :pending-count="session ? (pendingVisible ? pendingCount : 0) : null" size="xl" />
     </div>
   </Teleport>
 
@@ -633,10 +654,10 @@ onUnmounted(stopAuto) // listener socket dilepas useSocket di dalam useEventQueu
         color="neutral"
         variant="outline"
         class="h-16 text-xl"
-        :disabled="!isEnabled('finishShift', shown.state) || pendingCount > 0"
+        :disabled="!isEnabled('finishShift', shown.state) || pendingVisible"
         @click="finishOpen = true"
       />
-      <p v-if="pendingCount > 0" class="text-center text-muted">
+      <p v-if="pendingVisible" class="text-center text-muted">
         Menunggu {{ pendingCount }} event terkirim sebelum shift bisa diakhiri
       </p>
     </section>
