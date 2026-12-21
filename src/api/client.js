@@ -2,16 +2,20 @@ import axios from 'axios'
 import { useAuthStore } from '../stores/auth'
 import { normalizeError } from './errors'
 
-// Alamat server dibaca dari berkas .env. Bila kosong, pakai port BE lokal.
-// API tiruan dan BE sungguhan sama-sama memakai port 3000, jadi berpindah
-// ke BE cukup dengan mengganti VITE_API_URL. Socket.IO memakai alamat yang sama.
-export const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:3000'
+// REST selalu memakai alamat relatif /api/v1 (P11). Alamat BE tidak ditulis
+// di kode maupun di hasil build:
+//   - pnpm dev / pnpm preview: proxy Vite meneruskan /api ke BE lokal
+//     (vite.config.ts, bawaan http://localhost:3000)
+//   - Vercel: rewrite /api/:path* di vercel.json meneruskan ke host BE
+// Karena sama asal (same-origin), cookie refresh token tidak terkena aturan
+// cookie pihak ketiga. Socket.IO memakai VITE_SOCKET_URL (realtime/socket.js).
+export const API_BASE = '/api/v1'
 
 // Satu instance Axios untuk seluruh aplikasi, supaya alamat server,
 // token, dan penanganan error cukup diatur di satu tempat.
 // Cookie httpOnly hanya dikirim ke endpoint autentikasi di BE.
 const client = axios.create({
-  baseURL: `${API_URL}/api/v1`,
+  baseURL: API_BASE,
   timeout: 15000,
   withCredentials: true
 })

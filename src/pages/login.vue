@@ -28,13 +28,16 @@ const form = useTemplateRef('form')
 const loading = ref(false)
 const errorMessage = ref('')
 
-// Akun contoh hanya ditampilkan saat pengembangan (pnpm dev)
+// Akun contoh hanya ditampilkan saat pengembangan (pnpm dev). Kata sandinya
+// ikut di balik import.meta.env.DEV agar teks itu tidak tertanam di hasil
+// build produksi (audit bundle P11).
 const showDemoAccounts = import.meta.env.DEV
 const demoAccounts = ['admin', 'supervisor', 'operator', 'display']
+const demoPassword = import.meta.env.DEV ? 'password123' : ''
 
 function fillDemo(name) {
   state.email = `${name}@contoh.id`
-  state.password = 'password123'
+  state.password = demoPassword
 }
 
 // Hanya terima alamat internal ('/...') agar ?redirect= tidak bisa dipakai
@@ -156,7 +159,7 @@ async function onSubmit(event) {
 
       <div v-if="showDemoAccounts" class="space-y-2 border-t border-default pt-4">
         <p class="text-xs text-muted">
-          Akun contoh API tiruan (kata sandi <code>password123</code>):
+          Akun contoh API tiruan (kata sandi <code>{{ demoPassword }}</code>):
         </p>
         <div class="flex flex-wrap gap-2">
           <UButton

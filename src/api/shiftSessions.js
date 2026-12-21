@@ -1,4 +1,4 @@
-import client, { API_URL, unwrap, unwrapList } from './client'
+import client, { unwrap, unwrapList } from './client'
 import { toWorkOrder } from './workOrders'
 
 // Sesi shift Operator Playground lewat REST. Shoot dan perubahan keadaan
@@ -46,9 +46,10 @@ export async function reportDefect(id, { defectId, qty, note }) {
 /**
  * HANYA ADA DI SERVER TIRUAN (di luar kontrak BE): Shoot yang tersimpan
  * untuk satu sesi, dipakai halaman /contoh/antrean untuk membuktikan
- * tidak ada data ganda. Alamat absolut mengabaikan baseURL /api/v1.
+ * tidak ada data ganda. baseURL dikosongkan agar tidak memakai /api/v1;
+ * /__mock ikut diteruskan proxy Vite.
  */
 export async function mockCycles(shiftSessionId) {
-  const response = await client.get(`${API_URL}/__mock/cycles`, { params: { shiftSessionId } })
+  const response = await client.get('/__mock/cycles', { baseURL: '', params: { shiftSessionId } })
   return response.data.meta.total
 }

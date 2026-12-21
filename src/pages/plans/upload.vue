@@ -14,16 +14,17 @@
 import { computed, ref, watch } from 'vue'
 import * as monthlyPlansApi from '../../api/monthlyPlans'
 import { formatNumber } from '../../utils/format'
+import { todayWib } from '../../utils/date'
 
 definePage({ meta: { permission: 'workorder:write' } })
 
 const toast = useToast()
 
-// Bulan depan sebagai bawaan (YYYY-MM); rencana biasanya disusun sebelum bulannya mulai
+// Bulan depan sebagai bawaan (YYYY-MM); rencana biasanya disusun sebelum bulannya mulai.
+// Dihitung dari tanggal WIB, bukan jam browser, agar tanggal 31 malam tetap benar.
 function nextMonth() {
-  const now = new Date()
-  const next = new Date(now.getFullYear(), now.getMonth() + 1, 1)
-  return `${next.getFullYear()}-${String(next.getMonth() + 1).padStart(2, '0')}`
+  const [year, month] = todayWib().split('-').map(Number)
+  return month === 12 ? `${year + 1}-01` : `${year}-${String(month + 1).padStart(2, '0')}`
 }
 
 const month = ref(nextMonth())

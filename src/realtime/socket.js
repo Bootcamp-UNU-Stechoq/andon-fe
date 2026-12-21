@@ -1,5 +1,5 @@
 import { io } from 'socket.io-client'
-import { API_URL, handleExpiredSession, refreshSession } from '../api/client'
+import { handleExpiredSession, refreshSession } from '../api/client'
 import { useAuthStore } from '../stores/auth'
 
 /*
@@ -7,8 +7,13 @@ import { useAuthStore } from '../stores/auth'
  * seluruh aplikasi. Halaman tidak memanggil io() sendiri, tetapi memakai
  * composables/useSocket.js yang mengambil koneksi dari sini.
  *
- * Socket.IO memakai alamat server yang sama dengan REST (VITE_API_URL).
+ * Alamat server Socket.IO dari VITE_SOCKET_URL (hanya host, misalnya
+ * https://be.contoh.id, tanpa /api). Bila kosong, socket memakai asal yang
+ * sama dengan halaman: saat pnpm dev/preview diteruskan proxy Vite
+ * (/socket.io, ws). Di Vercel wajib diisi karena rewrite Vercel tidak
+ * meneruskan WebSocket.
  */
+const SOCKET_URL = import.meta.env.VITE_SOCKET_URL ?? ''
 
 const sockets = new Map() // namespace → socket
 const users = new Map() // namespace → jumlah komponen yang sedang memakai
@@ -18,7 +23,7 @@ const SESSION_ENDED = ['UNAUTHENTICATED', 'TOKEN_INVALID', 'TOKEN_EXPIRED', 'USE
 
 function createSocket(namespace) {
   let connectionToken = null
-  const socket = io(`${API_URL}${namespace}`, {
+  const socket = io(`${SOCKET_URL}${namespace}`, {
     // Bentuk fungsi: dibaca ulang setiap kali menyambung (termasuk reconnect),
     // sehingga selalu memakai token terbaru setelah login ulang
     auth: (callback) => {

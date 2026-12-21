@@ -123,6 +123,13 @@ Repo ini mengikuti brief yang **diperbarui 8 Oktober 2026** (kontrak API, realti
 77. **`hourly` membawa `planning`** dan `applyChange` menerapkannya bila ada: segmen idle (jeda > 2 × CT tanpa Shoot) baru terlihat tanpa menunggu perubahan `state`.
 78. **Performance tidak dibatasi 100%**, mengikuti rumus `computeOee` modul BE. Di awal jam pertama (waktu operasi beberapa detik) OEE per jam bisa jauh di atas 100%. Bila tim pemateri ingin batas atas, ubah di BE (`oee.calc.js`), bukan di FE (aturan emas: FE tidak menghitung KPI).
 
+## P10 · Production Analytics dan P11 · Deployment (21 Des 2026)
+
+79. **Laporan analitik memakai kerangka bersama** (`ReportPanel`, `DrilldownSlideover`, `OeeBreakdown`) agar keempat halaman hanya berisi KPI, `option` grafik, dan kolom drill-down. Rincian perbedaan dengan materi ada di `docs/CATATAN-P10.md`.
+80. **REST selalu relatif `/api/v1`** (menggantikan `VITE_API_URL`, KEPUTUSAN #26). Dev dan preview memakai proxy Vite (`apiProxy` yang sama untuk `server` dan `preview`, target `API_PROXY_TARGET`, bawaan `http://localhost:3000`); Vercel memakai rewrite `/api/:path*`. Alamat BE tidak tertanam di bundle, dan cookie refresh tetap pihak pertama.
+81. **`VITE_SOCKET_URL` kembali dipakai** khusus Socket.IO, karena rewrite Vercel tidak meneruskan WebSocket. Kosong = asal yang sama (proxy Vite `/socket.io`, `ws: true`).
+82. **Kata sandi akun contoh hanya ada saat `pnpm dev`** (`import.meta.env.DEV`), agar tidak tertanam di hasil build. Sisa temuan `password=` pada audit bundle berasal dari kode pustaka (SheetJS, axios) dan `v-model` form login, bukan rahasia.
+
 ## Paket yang sengaja ditahan (pembaruan 25 Okt 2026)
 
 | Paket | Terpasang | Terbaru | Alasan ditahan |

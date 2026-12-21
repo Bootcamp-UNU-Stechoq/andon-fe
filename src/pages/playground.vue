@@ -188,10 +188,11 @@ const woOptions = computed(() => workOrders.value.map(wo => ({
 
 const activeWo = computed(() => session.value?.workOrder ?? null)
 
-// Output bisa melebihi rencana, jadi progres dibatasi 100
+// Bilah progres memakai pcs langsung (max = rencana), tanpa menghitung persen
+// di FE. Output bisa melebihi rencana, jadi nilainya dibatasi di rencana.
 const progress = computed(() => {
   const planned = activeWo.value?.plannedQty
-  return planned ? Math.min(100, (output.value / planned) * 100) : 0
+  return planned ? { current: Math.min(output.value, planned), max: planned } : { current: 0, max: 1 }
 })
 
 async function loadWorkOrders() {
@@ -511,7 +512,7 @@ onUnmounted(() => {
         <span class="text-xl text-muted">Output</span>
         <span class="text-8xl font-bold text-highlighted tabular-nums">{{ formatNumber(output) }}</span>
         <span class="text-xl text-muted">dari {{ formatNumber(activeWo?.plannedQty) }} pcs</span>
-        <UProgress :model-value="progress" size="xl" />
+        <UProgress :model-value="progress.current" :max="progress.max" size="xl" />
         <span class="text-muted">{{ activeWo?.partNumber }} · {{ activeWo?.partName }}</span>
       </div>
 

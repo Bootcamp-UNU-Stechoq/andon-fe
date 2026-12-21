@@ -19,7 +19,7 @@ Kontrak antara FE dan BE yang dipakai starter repo ini dan ditiru persis oleh AP
 
 ## 1. Umum
 
-- REST di `${VITE_API_URL}/api/v1`, Socket.IO di `${VITE_API_URL}/<namespace>`. Bawaan `VITE_API_URL=http://localhost:3000` (port BE). Tidak ada variabel URL socket terpisah.
+- REST di `/api/v1` (relatif; diteruskan proxy Vite saat dev/preview dan rewrite Vercel saat produksi, P11). Socket.IO di `${VITE_SOCKET_URL}/<namespace>`; `VITE_SOCKET_URL` kosong = asal yang sama (proxy Vite `/socket.io`). Lihat `docs/DEPLOY-P11.md`.
 - Body dan respons berupa JSON. Nama field `camelCase`; status aktif memakai `isActive`.
 - **Semua waktu dalam UTC** (ISO 8601, misalnya `2026-10-06T01:00:00.000Z`). FE menampilkannya dalam WIB (`Asia/Jakarta`). Pengecualian: jam shift (`HH:mm`) dan tanggal produksi (`YYYY-MM-DD`) ditulis dalam WIB karena keduanya jam/tanggal dinding pabrik.
 - Semua endpoint selain `POST /auth/login` wajib membawa `Authorization: Bearer <token>`.

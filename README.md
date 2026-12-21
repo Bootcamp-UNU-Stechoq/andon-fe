@@ -4,7 +4,7 @@ Starter repo frontend untuk **Bootcamp STECHOQ × UNU**. Repo ini berisi kerangk
 
 Dibangun di atas template [nuxt-ui-templates/dashboard-vue](https://github.com/nuxt-ui-templates/dashboard-vue) (commit `9bc2271`, lisensi MIT, lihat [LICENSE](LICENSE)).
 
-Kontrak API dan event mengikuti **Modul Ajar Backend**. API tiruan di repo ini meniru kontrak itu persis, sehingga berpindah ke BE sungguhan cukup dengan mengganti `VITE_API_URL` (lihat [docs/KONTRAK-API.md](docs/KONTRAK-API.md)).
+Kontrak API dan event mengikuti **Modul Ajar Backend**. API tiruan di repo ini meniru kontrak itu persis, sehingga berpindah ke BE sungguhan cukup dengan mengarahkan proxy Vite (`API_PROXY_TARGET`) ke BE (lihat [docs/KONTRAK-API.md](docs/KONTRAK-API.md)). Deploy ke Vercel: [docs/DEPLOY-P11.md](docs/DEPLOY-P11.md).
 
 ## Kebutuhan
 
@@ -59,7 +59,7 @@ Variabel lingkungan ditulis sebelum perintah, misalnya `MOCK_TOKEN_TTL=60 pnpm m
 | `MOCK_DROP_ACK` | `0` | Peluang ack `/production` sengaja tidak dikirim setelah data tersimpan. Isi `0.2` untuk menguji kirim ulang tanpa data ganda |
 | `MOCK_AUTO_SHOOT` | mati | Isi `1` untuk menjalankan simulator otomatis MC-03 (Shoot tiap 3–5 detik, sesekali abnormality) |
 | `MOCK_DELAY` | `300` | Jeda buatan setiap permintaan REST (milidetik), agar keadaan memuat terlihat |
-| `MOCK_PORT` | `3000` | Port lain bila port 3000 sedang dipakai BE lokal (sesuaikan `VITE_API_URL`) |
+| `MOCK_PORT` | `3000` | Port lain bila port 3000 sedang dipakai BE lokal (jalankan aplikasi dengan `API_PROXY_TARGET=http://localhost:<port> pnpm dev`) |
 
 ## Halaman contoh
 
@@ -188,6 +188,7 @@ docs/
   CATATAN-P07.md      untuk pemateri: kode PDF P07 → kode di starter ini
   CATATAN-P09.md      untuk pemateri: kode PDF P09 → kode di starter ini
   CATATAN-P10.md      untuk pemateri: kode PDF P10 → kode di starter ini
+  DEPLOY-P11.md       deploy ke Vercel, lembar smoke test, triase, rollback, tag v1.0.0, templat demo P12
   contoh/             berkas rencana bulanan contoh (bersih dan bermasalah), salinan dari repo BE
   referensi-template/ komponen template asli sebagai bahan acuan
 ```

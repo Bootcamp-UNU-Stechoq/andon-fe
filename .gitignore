@@ -32,5 +32,8 @@ tsconfig.node.tsbuildinfo
 # Environment variables
 .env
 
+# Folder tautan proyek Vercel (vercel link), berisi ID proyek dan tim
+.vercel
+
 # Data API tiruan yang berubah saat dipakai
 mock/db.runtime.json

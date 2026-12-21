@@ -37,7 +37,7 @@ Perilaku yang tetap sama dengan materi: pratinjau dikosongkan saat berkas atau b
 - **Berkas rencana contoh**: `docs/contoh/rencana-2026-12-bersih.xlsx` (81 baris) dan `docs/contoh/rencana-2026-12-bermasalah.xlsx` (81 baris, 8 bermasalah: baris 5, 9, 14, 20, 26, 31, 37, 42). Isi bulan **2026-12** di halaman unggah. Berkasnya sama dengan di repo BE (dibuat `npm run contoh:rencana` di sana), jadi pratinjau mock dan BE sama.
 - **Akun**: `supervisor@contoh.id` (unggah, setujui, tolak), `operator@contoh.id` (Playground, MC-01 dan MC-02), kata sandi `password123`.
 - **Data mock = data seeder BE**: WO tanggal 23 Nov 2026: `PROD-20261123-0001` dan `-0002` APPROVED di MC-01 (uji `MACHINE_BUSY`), `-0003` APPROVED di MC-02, `-0004` dan `-0005` menunggu persetujuan, `PROD-20261124-0001` Draft. `PROD-20261123-0001` ber-CT 3 detik untuk demo auto-shoot. `pnpm mock:reset` mengembalikannya; di BE `npm run db:reset` (atau `npm run db:seed:p6` untuk staging yang sudah di-seed P5).
-- **Mock dan BE di laptop yang sama**: `MOCK_PORT=3100 pnpm mock` dan `VITE_API_URL=http://localhost:3100`.
+- **Mock dan BE di laptop yang sama**: `MOCK_PORT=3100 pnpm mock` dan `API_PROXY_TARGET=http://localhost:3100 pnpm dev` (sejak P11; sebelumnya `VITE_API_URL`).
 - **BE sungguhan**: kode `TOKEN_EXPIRED` dan `USER_INACTIVE` sudah ditambahkan ke `SESSION_ENDED` di `api/client.js` dan `realtime/socket.js`.
 - **Alur demo Shoot**: Bentuk WO dari rencana (Supervisor, tanggal 2026-12-01) → Ajukan → Setujui → login Operator → Playground. Bukti output sama dengan basis data: `GET /__mock/cycles?shiftSessionId=<id>` di mock, atau `SELECT COUNT(*) FROM production_cycles WHERE shift_session_id = <id>` di BE.
 
