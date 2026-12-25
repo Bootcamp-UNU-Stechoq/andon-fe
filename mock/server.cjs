@@ -6,6 +6,7 @@
  *     pemeriksaan izin, amplop { data, meta }, dan error { error: { code, message, details } }
  *   - Socket.IO namespace /production (mock/production.cjs) dan /andon (mock/andon.cjs)
  *   - laporan Production Analytics /reports/* (mock/reports.cjs)
+ *   - ringkasan, papan mesin, audit, akhiri paksa, ganti kata sandi (mock/p12.cjs)
  *
  * Variabel lingkungan (semuanya opsional):
  *   MOCK_PORT=3001       port API tiruan (bawaan 3000)
@@ -29,6 +30,7 @@ const { FileError, readRows, validateRows } = require('./monthlyPlans.cjs')
 const setupProduction = require('./production.cjs')
 const setupAndon = require('./andon.cjs')
 const setupReports = require('./reports.cjs')
+const setupP12 = require('./p12.cjs')
 
 // Sama dengan port BE. MOCK_PORT hanya untuk menjalankan mock berdampingan dengan BE lokal.
 const PORT = Number(process.env.MOCK_PORT ?? 3000)
@@ -394,7 +396,8 @@ async function main() {
   // `permissions` adalah usulan ke BE; FE tetap punya cadangan bila tidak ada
   api.get('/auth/me', (req, res) => {
     const { id, name, role, permissions } = req.user
-    res.json({ data: { id, name, role, permissions } })
+    const { email, nik } = db.get('users').find({ id }).value()
+    res.json({ data: { id, name, email, nik, role, permissions } })
   })
 
   // -------------------------------------------------------------------------
@@ -480,6 +483,11 @@ async function main() {
   api.patch('/users/:id', requirePermission('masterdata:write'), (req, res, next) => {
     const current = db.get('users').find({ id: Number(req.params.id) }).value()
     if (!current) return sendError(res, 404, 'NOT_FOUND', 'User tidak ditemukan')
+    // Admin tidak boleh mengunci dirinya sendiri
+    const roleChanged = req.body?.roleId !== undefined && req.body.roleId !== current.roleId
+    if (current.id === req.user.id && (req.body?.isActive === false || roleChanged)) {
+      return sendError(res, 409, 'SELF_LOCKOUT', 'Anda tidak bisa menonaktifkan atau mengganti peran akun sendiri')
+    }
     saveUser(req, res, next, current)
   })
 
@@ -514,6 +522,9 @@ async function main() {
         return sendError(res, 400, 'VALIDATION_ERROR', MESSAGES.VALIDATION_ERROR, [
           { path: ['itemIds'], message: 'Ada item yang tidak ditemukan' }
         ])
+      }
+      if (resource === 'machines' && current?.isActive && !data.isActive && db.get('shiftSessions').find({ machineId: id, finishedAt: null }).value()) {
+        return sendError(res, 409, 'MACHINE_IN_USE', 'Mesin masih punya shift yang berjalan')
       }
       req.body = data
       next()
@@ -880,7 +891,12 @@ async function main() {
   // -------------------------------------------------------------------------
 
   // Semua endpoint /reports (P10) ada di mock/reports.cjs
-  setupReports({ api, db, requirePermission, sendError })
+  const reports = setupReports({ api, db, requirePermission, sendError })
+
+  // Ringkasan, papan mesin, audit, akhiri paksa, ganti kata sandi (P12)
+  const { auditMiddleware } = setupP12({
+    api, db, andon, production, reports, requirePermission, validate, sendError, signToken, tokenTtl: TOKEN_TTL_S
+  })
 
   // -------------------------------------------------------------------------
   // Masterdata generik lewat json-server
@@ -898,6 +914,7 @@ async function main() {
     'defects': 'defects'
   }
 
+  api.use(auditMiddleware(COLLECTIONS))
   api.use((req, res, next) => {
     const [, segment, id, ...rest] = req.path.split('/')
     const collection = COLLECTIONS[segment]

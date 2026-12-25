@@ -39,6 +39,16 @@ export function formatPercent(ratio, { insufficientData = false } = {}) {
   }).format(ratio)
 }
 
+/**
+ * Selisih dua rasio dalam poin persentase, bukan persen: OEE 60% → 63% naik
+ * 3 poin (kalau ditulis "naik 3%" bisa dibaca 61,8%).
+ * formatPoints(0.031) → '3,1 poin'
+ */
+export function formatPoints(delta) {
+  if (isEmpty(delta)) return EMPTY
+  return `${formatNumber(delta * 100, { digits: 1 })} poin`
+}
+
 /** Detik ke 'HH:mm:ss'. 3725 → '01:02:05'. Jam boleh lebih dari 24. */
 export function formatDuration(totalSeconds, { insufficientData = false } = {}) {
   if (isEmpty(totalSeconds, { insufficientData })) return EMPTY

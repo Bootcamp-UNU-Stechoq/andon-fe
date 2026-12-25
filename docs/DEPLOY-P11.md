@@ -39,7 +39,11 @@ Karena REST selalu relatif, alamat BE tidak tertanam di hasil build dan cookie r
    curl -sI https://<domain-vercel>/ | grep -i cache-control                      # bukan immutable
    ```
    Hanya `/assets/*` (nama berkas ber-hash) yang di-cache setahun; `index.html` tidak, agar deploy baru langsung terpakai.
-9. Jalankan lembar smoke test di bawah.
+9. Periksa header keamanan (P12): `curl -sI https://<domain-vercel>/ | grep -i -E "x-content-type|referrer|content-security|permissions"`. Keempatnya diatur di `vercel.json`; `frame-ancestors 'self'` mencegah dashboard ditempel di situs lain.
+10. BE di belakang rewrite Vercel **dan** proxy host perlu `TRUST_PROXY=2`. Tanpa itu semua pengguna terbaca dari satu IP dan bisa terkena batas login bersama.
+11. Jalankan lembar smoke test di bawah.
+
+Browser hanya menghubungi domain Vercel dan host BE. Ikon dan font ada di hasil build, jadi TV dan tablet tidak butuh akses internet lain.
 
 `vercel link` membuat folder `.vercel/` (ID proyek dan tim); folder itu sudah di `.gitignore`.
 
@@ -70,6 +74,7 @@ Isi setiap deploy ke Production. Tulis ✓/✗ dan catatan; satu ✗ di langkah 
 | Login berhasil tetapi F5 keluar lagi | Cookie refresh tidak sampai | Tab Application → Cookies; respons `Set-Cookie` dari `/api/v1/auth/*` |
 | Andon/Playground "terputus" terus | `VITE_SOCKET_URL` kosong/salah, atau domain belum di `CORS_ORIGIN` BE | Console: error `connect_error`; env var lalu deploy ulang |
 | Halaman lama masih tampil setelah deploy | `index.html` ter-cache | Header `Cache-Control` `/` harus bukan `immutable` |
+| Login dijawab 429 padahal baru mencoba | Semua pengguna terbaca dari satu IP | `TRUST_PROXY` di BE |
 | 404 saat F5 di subhalaman | Aturan SPA `/(.*)` hilang | `vercel.json` |
 
 Catat di issue tim: waktu, URL, langkah, tangkapan layar Console/Network, dan commit yang sedang ter-deploy.

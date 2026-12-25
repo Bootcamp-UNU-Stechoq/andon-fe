@@ -1,8 +1,8 @@
 <script setup>
 /*
  * Downtime per hari dalam menit, dipisah tiga jenis:
- *   Unplanned (abnormality) dan Planned (setup/dandori) ditumpuk dalam satu
- *   batang "downtime"; Break berdiri sendiri karena bukan kerugian.
+ *   Abnormality (unplanned) dan Dandori (planned) ditumpuk dalam satu
+ *   batang "downtime"; Istirahat berdiri sendiri karena bukan kerugian.
  * Warna mengikuti config/activityColors.js, sama dengan timeline Andon.
  * Klik batang untuk melihat kejadiannya.
  */
@@ -16,7 +16,7 @@ import { formatDateOnly, formatWib } from '../../utils/date'
 import { formatDuration, formatNumber } from '../../utils/format'
 import { toParams } from '../../utils/reportFilter'
 
-definePage({ meta: { permission: 'analytics:read' } })
+definePage({ meta: { title: 'Downtime', permission: 'analytics:read' } })
 
 const { data, loading, error, load, reload } = useReport('downtime')
 const { filter, error: filterError } = useSharedFilter(load)
@@ -33,20 +33,21 @@ function formatMin(value) {
 
 // Nama seri grafik → jenis kejadian di GET /reports/downtime/events
 const KINDS = [
-  { name: 'Unplanned', key: 'unplannedMin', type: 'ABNORMALITY', activity: ACTIVITY.abnormality, stack: 'downtime' },
-  { name: 'Planned', key: 'plannedMin', type: 'SETUP', activity: ACTIVITY.setup, stack: 'downtime' },
-  { name: 'Break', key: 'breakMin', type: 'BREAK', activity: ACTIVITY.break, stack: 'break' }
+  { name: 'Abnormality', key: 'unplannedMin', type: 'ABNORMALITY', activity: ACTIVITY.abnormality, stack: 'downtime' },
+  { name: 'Dandori', key: 'plannedMin', type: 'SETUP', activity: ACTIVITY.setup, stack: 'downtime' },
+  { name: 'Istirahat', key: 'breakMin', type: 'BREAK', activity: ACTIVITY.break, stack: 'break' }
 ]
 
 const chartOption = computed(() => ({
   tooltip: { trigger: 'axis', valueFormatter: value => formatMin(value) },
   legend: { top: 0 },
-  grid: { left: 56, right: 24, bottom: 32, top: 40 },
+  grid: { left: 56, right: 24, bottom: 32, top: 64 },
   xAxis: { type: 'category', data: series.value.map(row => formatDateOnly(row.productionDate, 'd MMM')) },
   yAxis: { type: 'value', name: 'menit', axisLabel: { formatter: value => formatNumber(value) } },
   series: KINDS.map(kind => ({
     name: kind.name,
     type: 'bar',
+    barMaxWidth: 32,
     stack: kind.stack,
     itemStyle: { color: kind.activity.color },
     data: series.value.map(row => row[kind.key])
@@ -92,9 +93,9 @@ const eventColumns = [
 function onExportXlsx() {
   exportToXlsx(series.value, [
     { key: 'productionDate', label: 'Tanggal' },
-    { key: 'unplannedMin', label: 'Unplanned (menit)' },
-    { key: 'plannedMin', label: 'Planned (menit)' },
-    { key: 'breakMin', label: 'Break (menit)' }
+    { key: 'unplannedMin', label: 'Abnormality (menit)' },
+    { key: 'plannedMin', label: 'Dandori (menit)' },
+    { key: 'breakMin', label: 'Istirahat (menit)' }
   ], exportName('downtime', filter.value))
 }
 </script>
@@ -114,6 +115,8 @@ function onExportXlsx() {
     <template #actions>
       <UButton
         label="PNG"
+        aria-label="Unduh grafik PNG"
+        :ui="{ label: 'hidden sm:inline' }"
         icon="i-lucide-image-down"
         color="neutral"
         variant="outline"
@@ -122,6 +125,8 @@ function onExportXlsx() {
       />
       <UButton
         label="Excel"
+        aria-label="Unduh Excel"
+        :ui="{ label: 'hidden sm:inline' }"
         icon="i-lucide-file-spreadsheet"
         color="neutral"
         variant="outline"
@@ -130,7 +135,7 @@ function onExportXlsx() {
       />
     </template>
 
-    <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div class="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
       <KpiCard
         label="Downtime"
         :value="summary.downtimeMin"
@@ -138,19 +143,19 @@ function onExportXlsx() {
         icon="i-lucide-timer-off"
       />
       <KpiCard
-        label="Unplanned"
+        label="Abnormality"
         :value="summary.unplannedMin"
         :formatter="formatMin"
         icon="i-lucide-triangle-alert"
       />
       <KpiCard
-        label="Planned (setup)"
+        label="Dandori"
         :value="summary.plannedMin"
         :formatter="formatMin"
         icon="i-lucide-wrench"
       />
       <KpiCard
-        label="Break"
+        label="Istirahat"
         :value="summary.breakMin"
         :formatter="formatMin"
         icon="i-lucide-coffee"

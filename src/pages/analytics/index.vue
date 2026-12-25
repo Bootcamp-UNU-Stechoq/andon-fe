@@ -4,12 +4,12 @@
  * disimpan di store sharedFilter, jadi pindah laporan tidak mengulang
  * pilihan tanggal dan mesin.
  */
-definePage({ meta: { permission: 'analytics:read' } })
+definePage({ meta: { title: 'Analitik', permission: 'analytics:read' } })
 
 const reports = [
-  { title: 'Produktivitas', description: 'Actual dibanding rencana dan OK ratio per hari atau per shift.', icon: 'i-lucide-package', to: '/analytics/productivity' },
+  { title: 'Produktivitas', description: 'Aktual dibanding rencana dan OK ratio per hari atau per shift.', icon: 'i-lucide-package', to: '/analytics/productivity' },
   { title: 'Pareto defect', description: 'Jenis NG terbanyak dan persen kumulatifnya.', icon: 'i-lucide-octagon-x', to: '/analytics/defects' },
-  { title: 'Downtime', description: 'Menit abnormality, setup, dan break per hari.', icon: 'i-lucide-timer-off', to: '/analytics/downtime' },
+  { title: 'Downtime', description: 'Menit abnormality, dandori, dan istirahat per hari.', icon: 'i-lucide-timer-off', to: '/analytics/downtime' },
   { title: 'OEE', description: 'Availability, performance, quality, tren, dan peringkat mesin.', icon: 'i-lucide-gauge', to: '/analytics/oee' }
 ]
 </script>

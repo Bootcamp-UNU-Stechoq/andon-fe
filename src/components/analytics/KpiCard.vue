@@ -9,7 +9,7 @@
  *
  * Contoh:
  *   <KpiCard label="Output" :value="1200" unit="pcs" :target="1500" />
- *   <KpiCard label="OK ratio" :value="0.981" :delta="0.012" :formatter="formatPercent" :delta-formatter="formatPercent" />
+ *   <KpiCard label="OK ratio" :value="0.981" :delta="0.012" :formatter="formatPercent" :delta-formatter="formatPoints" />
  *   <KpiCard label="Downtime" :value="1500" :delta="-300" :higher-is-better="false" :formatter="formatDuration" />
  */
 import { computed } from 'vue'
@@ -21,6 +21,9 @@ const props = defineProps({
   unit: { type: String, default: '' },
   // Target atau rencana, hanya ditampilkan sebagai teks pembanding
   target: { type: Number, default: null },
+  targetLabel: { type: String, default: 'target' },
+  // Keterangan bebas di baris bawah, misalnya 'NG 12 pcs'
+  note: { type: String, default: '' },
   delta: { type: Number, default: null },
   icon: { type: String, default: null },
   // Untuk cycle time dan downtime, angka turun justru lebih baik
@@ -34,7 +37,7 @@ const props = defineProps({
 
 // Nama kelas ditulis lengkap agar dikenali Tailwind
 const VALUE_CLASS = {
-  md: 'text-2xl',
+  md: 'text-xl sm:text-2xl',
   xl: 'text-6xl'
 }
 
@@ -62,9 +65,9 @@ const direction = computed(() => {
     :title="label"
     variant="subtle"
     :ui="{
-      container: 'gap-y-1.5',
-      wrapper: 'items-start',
-      leading: 'p-2.5 rounded-full bg-primary/10 ring ring-inset ring-primary/25',
+      container: 'gap-y-1.5 p-3 sm:p-4 content-start',
+      wrapper: 'flex-none items-start',
+      leading: 'hidden sm:inline-flex p-2.5 rounded-full bg-primary/10 ring ring-inset ring-primary/25',
       title: 'font-normal text-muted text-xs uppercase'
     }"
   >
@@ -76,7 +79,7 @@ const direction = computed(() => {
       <span v-if="unit" class="text-muted">{{ unit }}</span>
     </div>
 
-    <div v-if="direction || target !== null" class="flex flex-wrap items-center gap-2">
+    <div v-if="direction || target !== null || note" class="flex flex-wrap items-center gap-2">
       <UBadge
         v-if="direction"
         :color="direction.color"
@@ -84,7 +87,8 @@ const direction = computed(() => {
         :label="direction.text"
         variant="subtle"
       />
-      <span v-if="target !== null" class="text-sm text-muted">target {{ formatter(target) }} {{ unit }}</span>
+      <span v-if="target !== null" class="text-xs text-muted sm:text-sm">{{ targetLabel }} {{ formatter(target) }} {{ unit }}</span>
+      <span v-if="note" class="text-xs text-muted sm:text-sm">{{ note }}</span>
     </div>
   </UPageCard>
 </template>

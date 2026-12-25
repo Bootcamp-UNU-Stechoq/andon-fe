@@ -84,7 +84,7 @@ function reset() {
         multiple
         placeholder="Semua mesin"
         aria-label="Filter mesin"
-        class="w-40"
+        class="min-w-32 flex-1 sm:w-40 sm:flex-none"
       />
       <USelectMenu
         v-model="shiftIds"
@@ -93,7 +93,7 @@ function reset() {
         multiple
         placeholder="Semua shift"
         aria-label="Filter shift"
-        class="w-40"
+        class="min-w-32 flex-1 sm:w-40 sm:flex-none"
       />
       <USelectMenu
         v-model="itemIds"
@@ -102,14 +102,14 @@ function reset() {
         multiple
         placeholder="Semua item"
         aria-label="Filter item"
-        class="w-56"
+        class="min-w-32 flex-1 sm:w-56 sm:flex-none"
       />
       <USelect
         v-if="groupBy"
         v-model="groupByValue"
         :items="groupByOptions"
         aria-label="Kelompokkan"
-        class="w-32"
+        class="min-w-32 flex-1 sm:w-32 sm:flex-none"
       />
       <UButton
         label="Atur ulang"

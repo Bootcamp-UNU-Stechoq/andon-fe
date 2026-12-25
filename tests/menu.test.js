@@ -11,7 +11,7 @@ describe('filterMenu', () => {
     expect(labels(menu)).toContain('Operator Playground')
     const masterdata = menu.find(item => item.label === 'Masterdata')
     expect(masterdata).toBeDefined()
-    expect(labels(masterdata.children)).not.toContain('User')
+    expect(labels(masterdata.children)).not.toContain('Pengguna')
     expect(labels(menu)).not.toContain('Andon')
     expect(labels(menu)).not.toContain('Analitik')
   })
@@ -31,15 +31,17 @@ describe('filterMenu', () => {
   it('Admin melihat masterdata beserta submenunya', () => {
     const masterdata = filterMenu(canFor('Admin')).find(item => item.label === 'Masterdata')
     expect(labels(masterdata.children)).toEqual([
-      'Role',
-      'User',
+      'Peran',
+      'Pengguna',
       'Shift',
       'Mesin',
       'Item',
       'Abnormality',
-      'Setup Produksi',
+      'Setup produksi',
       'Defect'
     ])
+    expect(labels(filterMenu(canFor('Admin')))).toContain('Riwayat perubahan')
+    expect(labels(filterMenu(canFor('Supervisor')))).not.toContain('Riwayat perubahan')
     expect(filterMenu(canFor('Admin')).filter(item => item.to === '/work-orders')).toHaveLength(1)
   })
 

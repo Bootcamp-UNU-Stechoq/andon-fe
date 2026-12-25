@@ -8,7 +8,8 @@
 export const menuItems = [
   { label: 'Beranda', icon: 'i-lucide-house', to: '/' },
   { label: 'Operator Playground', icon: 'i-lucide-hand', to: '/playground', permission: 'production:operate' },
-  { label: 'Work order', icon: 'i-lucide-clipboard-list', to: '/work-orders', permission: 'workorder:read' },
+  // `badge: 'approvals'` diisi jumlah WO yang menunggu persetujuan (layouts/default.vue)
+  { label: 'Work order', icon: 'i-lucide-clipboard-list', to: '/work-orders', permission: 'workorder:read', badge: 'approvals' },
   { label: 'Rencana bulanan', icon: 'i-lucide-calendar-range', to: '/plans/upload', permission: 'workorder:write' },
   { label: 'Andon', icon: 'i-lucide-monitor', to: '/andon', permission: 'andon:read' },
   {
@@ -26,24 +27,29 @@ export const menuItems = [
     icon: 'i-lucide-database',
     defaultOpen: true,
     children: [
-      { label: 'Role', to: '/masterdata/roles', permission: 'masterdata:read' },
-      { label: 'User', to: '/masterdata/users', permission: 'user:read' },
+      { label: 'Peran', to: '/masterdata/roles', permission: 'masterdata:read' },
+      { label: 'Pengguna', to: '/masterdata/users', permission: 'user:read' },
       { label: 'Shift', to: '/masterdata/shifts', permission: 'masterdata:read' },
       { label: 'Mesin', to: '/masterdata/machines', permission: 'masterdata:read' },
       { label: 'Item', to: '/masterdata/items', permission: 'masterdata:read' },
       { label: 'Abnormality', to: '/masterdata/abnormalities', permission: 'masterdata:read' },
-      { label: 'Setup Produksi', to: '/masterdata/production-setups', permission: 'masterdata:read' },
+      { label: 'Setup produksi', to: '/masterdata/production-setups', permission: 'masterdata:read' },
       { label: 'Defect', to: '/masterdata/defects', permission: 'masterdata:read' }
     ]
   },
-  {
-    label: 'Contoh',
-    icon: 'i-lucide-flask-conical',
-    children: [
-      { label: 'Galeri grafik', to: '/contoh/grafik' },
-      { label: 'Antrean event', to: '/contoh/antrean', permission: 'production:operate' }
-    ]
-  }
+  { label: 'Riwayat perubahan', icon: 'i-lucide-history', to: '/audit', permission: 'audit:read' },
+  // Halaman contoh hanya untuk pengembangan. Rutenya juga tidak ikut ke hasil
+  // build (lihat `exclude` di vite.config.ts).
+  ...(import.meta.env.DEV
+    ? [{
+        label: 'Contoh',
+        icon: 'i-lucide-flask-conical',
+        children: [
+          { label: 'Galeri grafik', to: '/contoh/grafik' },
+          { label: 'Antrean event', to: '/contoh/antrean', permission: 'production:operate' }
+        ]
+      }]
+    : [])
 ]
 
 /**

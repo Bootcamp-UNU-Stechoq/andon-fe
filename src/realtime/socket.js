@@ -21,6 +21,9 @@ const users = new Map() // namespace → jumlah komponen yang sedang memakai
 // Pesan connect_error dari middleware BE yang berarti token harus diganti
 const SESSION_ENDED = ['UNAUTHENTICATED', 'TOKEN_INVALID', 'TOKEN_EXPIRED', 'USER_INACTIVE']
 
+// Jeda sebelum menyambung lagi setelah diputus server (server mungkin sedang dimatikan)
+const SERVER_DISCONNECT_DELAY_MS = 1000
+
 function createSocket(namespace) {
   let connectionToken = null
   const socket = io(`${SOCKET_URL}${namespace}`, {
@@ -49,6 +52,20 @@ function createSocket(namespace) {
     if (SESSION_ENDED.includes(error.message) && useAuthStore().token === expiredToken) {
       handleExpiredSession()
     }
+  })
+
+  // Server memutus koneksi saat akun dinonaktifkan, perannya berubah, atau
+  // kata sandinya diganti. Socket.IO tidak menyambung ulang sendiri untuk
+  // alasan ini. Izin dibaca ulang dulu, sehingga menu dan halaman mengikuti
+  // peran baru; bila akses memang hilang, 401 atau connect_error yang mengeluarkan.
+  socket.on('disconnect', (reason) => {
+    if (reason !== 'io server disconnect') return
+    setTimeout(async () => {
+      const auth = useAuthStore()
+      if (!auth.isAuthenticated) return
+      await auth.fetchMe().catch(() => {}) // 401 ditangani api/client.js
+      if (auth.isAuthenticated && users.get(namespace) > 0 && !socket.connected) socket.connect()
+    }, SERVER_DISCONNECT_DELAY_MS)
   })
 
   return socket

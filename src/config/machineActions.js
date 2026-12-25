@@ -15,8 +15,8 @@
 // | Setup mulai/selesai     | -    | Mulai   | -       | -       | Selesai | P07      |
 // | Change part (2.9)       | -    | -       | -       | -       | -       | belum    |
 //
-// Change part belum punya event di BE: tombolnya ada tetapi selalu nonaktif
-// sampai keputusan BE tim (aksi yang tidak ada di tabel dianggap nonaktif).
+// Change part belum punya event di BE, jadi tombolnya tidak ditampilkan (P12).
+// Aksi yang tidak ada di tabel dianggap nonaktif.
 //
 // Nama aksi keadaan (ABNORMALITY_START, ...) sama dengan nama `event` pada
 // event socket `state` (P07), agar tidak perlu diterjemahkan.

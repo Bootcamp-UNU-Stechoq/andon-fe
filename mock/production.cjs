@@ -103,15 +103,15 @@ module.exports = function setupProduction({ io, db, auth, andon, connectedMachin
   }
 
   // finishWorkOrder: false dipakai saat WO dibatalkan (status WO diatur pemanggil)
-  function finishSession(session, { userId = null, finishWorkOrder = true } = {}) {
-    const now = new Date().toISOString()
+  function finishSession(session, { userId = null, finishWorkOrder = true, at = new Date().toISOString(), action = 'FINISH', reason = null } = {}) {
+    const now = at
     const finished = db.get('shiftSessions').find({ id: session.id })
       .assign({ finishedAt: now, state: 'IDLE', stateSince: now })
       .write()
     if (finishWorkOrder) {
       const workOrder = db.get('workOrders').find({ id: session.workOrderId }).value()
       // Work order IN_PROGRESS → FINISHED
-      if (workOrder?.status === 'IN_PROGRESS') workOrders.transition(workOrder, 'FINISHED', 'FINISH', userId)
+      if (workOrder?.status === 'IN_PROGRESS') workOrders.transition(workOrder, 'FINISHED', action, userId, reason)
     }
     andon.emitChange(machineById(session.machineId).code, { type: 'state', state: 'IDLE', since: now })
     return publicSession(finished)

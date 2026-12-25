@@ -90,7 +90,7 @@ function buildTheme() {
   return {
     color: ['--ui-primary', '--ui-info', '--ui-warning', '--ui-error', '--ui-secondary', '--ui-success'].map(readColor),
     backgroundColor: 'transparent',
-    textStyle: { color: text, fontFamily: 'Public Sans, sans-serif' },
+    textStyle: { color: text, fontFamily: '"Public Sans Variable", sans-serif' },
     legend: { textStyle: { color: text } },
     tooltip: {
       backgroundColor: elevated,

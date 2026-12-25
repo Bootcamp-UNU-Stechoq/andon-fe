@@ -1,27 +1,37 @@
+// Nilai enum BE → teks yang dibaca pengguna. Yang dikirim ke BE tetap nilai aslinya.
+const CAUSE_GROUPS = {
+  MAN: 'Manusia',
+  MACHINE: 'Mesin',
+  MATERIAL: 'Material',
+  METHOD: 'Metode',
+  ENVIRONMENT: 'Lingkungan'
+}
+const DEFECT_ACTIONS = { REWORK: 'Rework (perbaiki)', SCRAP: 'Scrap (buang)' }
+
 export const MASTERDATA_CONFIG = {
   roles: {
     resource: '/roles',
-    title: 'Role',
-    singular: 'role',
+    title: 'Peran',
+    singular: 'peran',
     icon: 'i-lucide-shield',
-    notice: 'Nama role bawaan tidak dapat diubah karena menjadi dasar izin akses. Role baru tidak mendapat izin secara otomatis.',
+    notice: 'Nama peran bawaan tidak dapat diubah karena menjadi dasar izin akses. Peran baru tidak mendapat izin secara otomatis.',
     fields: [
-      { key: 'name', label: 'Nama role', placeholder: 'Contoh: Supervisor', readonlyOnEdit: true },
-      { key: 'description', label: 'Deskripsi', optional: true, placeholder: 'Tanggung jawab role' }
+      { key: 'name', label: 'Nama peran', placeholder: 'Contoh: Supervisor', readonlyOnEdit: true },
+      { key: 'description', label: 'Deskripsi', optional: true, placeholder: 'Tanggung jawab peran' }
     ]
   },
   users: {
     roleFilter: true,
     resource: '/users',
-    title: 'User',
-    singular: 'user',
+    title: 'Pengguna',
+    singular: 'pengguna',
     icon: 'i-lucide-users',
     fields: [
       { key: 'nik', label: 'NIK', pattern: /^[A-Za-z0-9-]{1,20}$/, placeholder: 'Contoh: OP-001' },
       { key: 'name', label: 'Nama', placeholder: 'Nama lengkap' },
       { key: 'email', label: 'Email', type: 'email', placeholder: 'nama@contoh.id' },
       { key: 'password', label: 'Kata sandi', type: 'password', placeholder: 'Minimal 8 karakter', table: false },
-      { key: 'roleId', label: 'Role', type: 'select', lookup: '/roles' },
+      { key: 'roleId', label: 'Peran', type: 'select', lookup: '/roles' },
       { key: 'machineIds', label: 'Mesin', type: 'multi-select', lookup: '/machines' }
     ]
   },
@@ -56,12 +66,12 @@ export const MASTERDATA_CONFIG = {
     fields: [
       { key: 'code', label: 'Kode abnormality', pattern: /^AB-/, placeholder: 'Contoh: AB-01' },
       { key: 'name', label: 'Nama abnormality', placeholder: 'Contoh: Material habis' },
-      { key: 'causeGroup', label: 'Kelompok penyebab', type: 'select', options: ['MAN', 'MACHINE', 'MATERIAL', 'METHOD', 'ENVIRONMENT'] }
+      { key: 'causeGroup', label: 'Kelompok penyebab', type: 'select', options: ['MAN', 'MACHINE', 'MATERIAL', 'METHOD', 'ENVIRONMENT'], optionLabels: CAUSE_GROUPS }
     ]
   },
   'production-setups': {
     resource: '/production-setups',
-    title: 'Setup Produksi',
+    title: 'Setup produksi',
     singular: 'setup produksi',
     icon: 'i-lucide-settings-2',
     fields: [
@@ -78,7 +88,7 @@ export const MASTERDATA_CONFIG = {
     fields: [
       { key: 'code', label: 'Kode defect', pattern: /^DF-/, placeholder: 'Contoh: DF-01' },
       { key: 'name', label: 'Nama defect', placeholder: 'Contoh: Short shot' },
-      { key: 'action', label: 'Tindakan', type: 'select', options: ['REWORK', 'SCRAP'] }
+      { key: 'action', label: 'Tindakan', type: 'select', options: ['REWORK', 'SCRAP'], optionLabels: DEFECT_ACTIONS }
     ]
   }
 }

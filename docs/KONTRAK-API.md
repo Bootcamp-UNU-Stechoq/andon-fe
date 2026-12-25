@@ -53,10 +53,12 @@ Pesan berbahasa Indonesia. FE menormalkannya menjadi `ApiError { status, code, m
 | 401 | `TOKEN_INVALID` | Token salah atau habis | Logout, ke `/login?redirect=` |
 | 401 | `TOKEN_EXPIRED`, `USER_INACTIVE` | Hanya BE sungguhan: token habis; akun dinonaktifkan saat masih login | Logout, ke `/login?redirect=` |
 | 401 | `INVALID_CREDENTIALS` | Login gagal | Pesan di form login (tidak dialihkan) |
+| 429 | `TOO_MANY_ATTEMPTS` | Terlalu banyak login gagal (P12); header `Retry-After` dalam detik | Hitung mundur di form login |
 | 403 | `FORBIDDEN` | Tidak punya izin | Toast "Anda tidak berhak melakukan aksi ini" (tidak dialihkan) |
 | 404 | `NOT_FOUND` | Data tidak ada, termasuk WO mesin lain bagi Operator | Pesan di halaman |
 | 409 | `SHIFT_NAME_TAKEN`, `SHIFT_OVERLAP` **(asumsi nama kode)** | Nama shift ganda; jam bertumpang tindih | Pesan di field `name` / `startTime` |
 | 409 | `ROLE_IN_USE`, `INVALID_TRANSITION`, `MACHINE_BUSY`, `SESSION_CLOSED` | Bentrok dengan data atau status | Toast atau pesan halaman |
+| 409 | `SELF_LOCKOUT`, `MACHINE_IN_USE` | Admin menonaktifkan atau mengganti peran akunnya sendiri; menonaktifkan mesin yang masih punya shift berjalan (P12) | Pesan BE ditampilkan |
 | 422 | `PLAN_HAS_ERRORS`, `NG_EXCEEDS_ACTUAL`, `INVALID_TIME`, `LATE_EVENT` | Format benar tetapi melanggar aturan bisnis | Toast atau pesan halaman |
 
 ## 2. Autentikasi dan izin (BE P5)
@@ -64,7 +66,8 @@ Pesan berbahasa Indonesia. FE menormalkannya menjadi `ApiError { status, code, m
 | Metode | Path | Body | Respons sukses |
 | --- | --- | --- | --- |
 | POST | `/auth/login` | `{ email, password }` | `{ data: { token, user: { id, name, role } } }` |
-| GET | `/auth/me` | | `{ data: { id, name, role, permissions } }` |
+| GET | `/auth/me` | | `{ data: { id, name, email, nik, role, permissions } }` |
+| POST | `/auth/change-password` | `{ currentPassword, newPassword }` | lihat [bagian 12](#12-kelas-produksi-be-p12) |
 
 - Backend mengirim access token dan cookie HttpOnly untuk `POST /auth/refresh` dan `POST /auth/logout`. API tiruan memakai access token dengan umur bawaan 8 jam. Dashboard memakai cookie untuk memperbarui sesi backend.
 - FE menyimpan token di `localStorage` (kunci `andon.token`) agar layar kiosk tetap login setelah dimuat ulang. Risiko dan mitigasinya ditulis di `src/stores/auth.js`.
@@ -82,6 +85,7 @@ Pesan berbahasa Indonesia. FE menormalkannya menjadi `ApiError { status, code, m
 | `production:operate` | ✓ | | | |
 | `analytics:read` | | ✓ | ✓ | |
 | `andon:read` | | ✓ **(asumsi)** | ✓ **(asumsi)** | ✓ |
+| `audit:read` (P12) | | | ✓ | |
 
 Akun contoh (hanya di mock), semuanya dengan kata sandi `password123`: `admin@contoh.id`, `supervisor@contoh.id`, `operator@contoh.id` (memegang MC-01 dan MC-02), `display@contoh.id`.
 
@@ -152,7 +156,7 @@ Bentuk WO (baris daftar dan respons aksi):
 ```
 
 - `plannedCtSec` dan `plannedDandoriMin` milik WO (dari rencana bulanan); `item.plannedCtSec` adalah CT standar item. `statusReason` berisi alasan tolak/batal terakhir, selain itu `null`.
-- `GET /work-orders/:id` menambahkan `history: [{ id, action, fromStatus, toStatus, reason, createdAt, user: { id, name } | null }]`, urut dari yang terlama. `action`: `CREATE`, `GENERATE`, `SUBMIT`, `APPROVE`, `REJECT`, `CANCEL`, `START`, `FINISH`; `fromStatus` bernilai `null` untuk `CREATE` dan `GENERATE`.
+- `GET /work-orders/:id` menambahkan `history: [{ id, action, fromStatus, toStatus, reason, createdAt, user: { id, name } | null }]`, urut dari yang terlama. `action`: `CREATE`, `GENERATE`, `SUBMIT`, `APPROVE`, `REJECT`, `CANCEL`, `START`, `FINISH`, `FORCE_FINISH` (P12, `reason` berisi alasannya); `fromStatus` bernilai `null` untuk `CREATE` dan `GENERATE`.
 - Halaman memakai nama datar (`machineCode`, `partNumber`, `plannedQty`, ...). Pemetaannya ada di `toWorkOrder()` (`src/api/workOrders.js`).
 - Aksi: alasan diperiksa lebih dulu (`400 REASON_REQUIRED` bila kosong atau hanya spasi), lalu status (`409 INVALID_TRANSITION`, `details: { status, action }`). Tanpa izin aksi: `403 FORBIDDEN`.
 - `generate` membuat satu WO `DRAFT` untuk setiap baris rencana bulanan pada tanggal itu, kecuali baris yang sudah punya WO (tanggal, mesin, shift, dan item sama) berstatus selain `REJECTED`/`CANCELLED`.
@@ -239,6 +243,16 @@ Izin `andon:read` (Display, Supervisor, Admin). Layar Andon login dengan akun be
 | klien → server | `andon:subscribe` | kode mesin (string), misalnya `'MC-01'`. Ack sukses = **keadaan penuh di akar** (`{ ok: true, machine, ... }`, tanpa `data`). Ack gagal `{ ok: false, error: { code, message } }`: `MACHINE_NOT_FOUND`, `VALIDATION_ERROR` |
 | server → klien | `andon:change` | `{ machineCode, type, ...nilai mutlak, serverTime }` |
 | server → semua layar | `alert:line` | `{ machineCode, machineName, abnormalityCode, abnormalityName, since, serverTime }` saat abnormality baru dimulai di mesin mana pun |
+
+Papan seluruh mesin (P12), di namespace yang sama:
+
+| Arah | Event | Payload |
+| --- | --- | --- |
+| klien → server | `overview:subscribe` | tanpa isi. Ack `{ ok: true, machines: [baris], serverTime }` |
+| server → klien | `overview:change` | satu baris utuh + `serverTime`; menggantikan baris dengan `machine.id` yang sama |
+| klien → server | `overview:unsubscribe`, `andon:unsubscribe` (kode mesin) | berhenti berlangganan tanpa memutus socket |
+
+Bentuk baris ada di [bagian 12](#12-kelas-produksi-be-p12). Server memutus socket (`io server disconnect`) saat akun dinonaktifkan, peran berubah, atau kata sandi diganti; FE membaca ulang `/auth/me` lalu menyambung lagi.
 
 Jenis `andon:change`:
 
@@ -336,3 +350,53 @@ Dibawa ke BE sebelum P04, 2 Nov (sama dengan butir 2–8 di `docs/KEPUTUSAN.md`)
 7. ~~Ekspor spreadsheet di FE (SheetJS) atau BE?~~ Terjawab BE P10: ekspor di FE dengan SheetJS, BE tidak menyediakan endpoint ekspor.
 8. ~~Cara Playground melanjutkan sesi terbuka setelah dimuat ulang.~~ Terjawab BE P6: `GET /shift-sessions?open=true`, `GET /shift-sessions/:id`, dan `details.shiftSessionId` pada `MACHINE_BUSY`; ack `join` membawa `output`, `state`, `since`.
 9. ~~Tabel transisi keadaan mesin final (BE P7).~~ Terjawab BE P7: tabel di bagian 7 tanpa perubahan; ack `join` dan detail sesi membawa `ng` dan `totals`.
+
+## 12. Kelas produksi (BE P12)
+
+| Metode | Path | Izin | Body | Respons |
+| --- | --- | --- | --- | --- |
+| POST | `/auth/change-password` | login | `{ currentPassword, newPassword }` | `{ data: { token, accessToken, expiresIn } }` |
+| GET | `/dashboard` | `analytics:read` | | ringkasan Beranda |
+| GET | `/andon/overview` | `andon:read` | | `{ data: [baris mesin] }` |
+| POST | `/shift-sessions/:id/force-finish` | `workorder:approve` | `{ reason, finishedAt? }` | sesi dengan `finishedAt` |
+| GET | `/audit-logs?entity=&entityId=&userId=&from=&to=&page=&limit=` | `audit:read` | | daftar perubahan, terbaru dulu |
+
+**Ganti kata sandi.** Kata sandi baru 8–72 karakter dan berbeda dari yang lama. Kesalahan dikirim sebagai `400 VALIDATION_ERROR` dengan `path` field-nya (kata sandi lama salah: `currentPassword`), bukan 401, agar pengguna tidak ter-logout. Sesi perangkat lain dicabut; access token yang masih dipegangnya berlaku sampai habis.
+
+**Ringkasan Beranda.**
+
+```json
+{
+  "data": {
+    "date": "2026-12-28",
+    "production": { "actual": 362, "plan": 1600, "ng": 1, "sessionCount": 2, "abnormalitySec": 540, "setupSec": 0, "breakSec": 0, "achievement": 0.2263, "okRatio": 0.9972 },
+    "workOrders": { "today": { "DRAFT": 0, "IN_PROGRESS": 2, "FINISHED": 2 }, "waitingApproval": 2 },
+    "oee": { "from": "2026-12-22", "to": "2026-12-28", "summary": {}, "series": [] }
+  },
+  "meta": { "generatedAt": "…" }
+}
+```
+
+`production` termasuk shift yang masih berjalan. `oee` hanya shift terkunci dan berbentuk sama dengan `/reports/oee` (bagian 9). `workOrders.today` memuat semua status. `achievement` dan `okRatio` bernilai `null` bila pembaginya nol.
+
+**Baris papan mesin.**
+
+```json
+{
+  "machine": { "id": 1, "code": "MC-01", "name": "Press 01", "line": "Line A" },
+  "isConnected": true, "lastSeenAt": "…", "state": "STOP", "since": "…",
+  "abnormality": { "code": "AB-01", "name": "Mold bermasalah" },
+  "session": { "id": 12, "startedAt": "…", "operatorName": "Budi Operator", "shiftName": "Pagi", "output": 431, "ng": 3, "overdue": false, "suggestedFinishAt": "…" },
+  "workOrder": { "id": 7, "number": "PROD-20261228-0001", "partNumber": "P-001", "partName": "Cover A", "plannedQty": 1200, "plannedCtSec": 12 },
+  "lastCtSec": 12.4,
+  "kpi": { "oee": 0.61, "availability": 0.8, "performance": 0.77, "quality": 0.99, "downtimeSec": 900, "insufficientData": false }
+}
+```
+
+Tanpa shift berjalan: `state` `IDLE`, dan `session`, `workOrder`, `lastCtSec`, `kpi` bernilai `null`. `overdue` = shift seharusnya sudah selesai lebih dari 2 jam lalu.
+
+**Akhiri paksa shift.** Untuk shift yang lupa di-finish, di mesin mana pun. Hasil produksi tetap sah dan KPI dikunci, berbeda dari membatalkan WO. `finishedAt` kosong = sekarang. Gagal: `400 REASON_REQUIRED`, `409 SESSION_CLOSED`, `422 INVALID_TIME` dengan `details: { earliest, latest }`.
+
+**Riwayat perubahan.** Baris: `{ id, createdAt, action, entity, entityId, entityLabel, changes: [{ field, from, to }], user: { id, name } | null }`. `action` = `CREATE` atau `UPDATE`; `entity` = nama path masterdata (`items`, `users`, …). Perubahan `password` tidak membawa nilai.
+
+Mock (`mock/p12.cjs`) tidak membatasi percobaan login dan tidak mencabut sesi perangkat lain.

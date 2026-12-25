@@ -127,7 +127,7 @@ defineExpose({ openCreate, openEdit })
           <USelect
             v-else-if="field.type === 'select'"
             v-model="state[field.key]"
-            :items="field.options ?? lookupOptions[field.key] ?? []"
+            :items="field.options?.map(value => ({ value, label: field.optionLabels?.[value] ?? value })) ?? lookupOptions[field.key] ?? []"
             value-key="value"
             :placeholder="`Pilih ${field.label.toLowerCase()}`"
             class="w-full"

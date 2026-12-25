@@ -1,8 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
-  <style>
-    .st0 { fill: #42B883; }
-    .st1 { fill: #35495E; }
-  </style>
-  <path class="st0" d="M78.8,10L64,35.4L49.2,10H0l64,110l64-110C128,10,78.8,10,78.8,10z" />
-  <path class="st1" d="M78.8,10L64,35.4L49.2,10H25.6L64,76l38.4-66H78.8z" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="Andon">
+  <rect width="32" height="32" rx="7" fill="#18181b"/>
+  <rect x="10" y="5" width="12" height="6" rx="2" fill="#ef4444"/>
+  <rect x="10" y="12" width="12" height="6" rx="2" fill="#f59e0b"/>
+  <rect x="10" y="19" width="12" height="6" rx="2" fill="#22c55e"/>
+  <rect x="7" y="26" width="18" height="2" rx="1" fill="#fafafa"/>
 </svg>

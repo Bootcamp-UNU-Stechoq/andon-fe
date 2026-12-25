@@ -13,8 +13,11 @@
  */
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
+import { useHead } from '@unhead/vue'
 import { storeToRefs } from 'pinia'
 import { useMachineLiveStore } from '../../stores/machineLive'
+import { ACTIVITY } from '../../config/activityColors'
+import { useScreenAwake } from '../../composables/useScreenAwake'
 import { usePlanningOption } from '../../composables/usePlanningOption'
 import { getMachineStatus } from '../../config/machineStatus'
 import { formatDuration, formatNumber } from '../../utils/format'
@@ -25,7 +28,7 @@ import ConnectionBadge from '../../components/ConnectionBadge.vue'
 import LiveBanner from '../../components/andon/LiveBanner.vue'
 import HourlyTable from '../../components/andon/HourlyTable.vue'
 
-definePage({ meta: { permission: 'andon:read', layout: 'kiosk' } })
+definePage({ meta: { title: 'Andon', back: '/andon', permission: 'andon:read', layout: 'kiosk' } })
 
 const route = useRoute()
 const live = useMachineLiveStore()
@@ -37,6 +40,8 @@ const { snapshot: s, connected, lastUpdatedAt, lastLatencyMs, alert, error } = s
 // Jangan membaca route.params di onUnmounted: saat itu rute sudah MC-02.
 const code = String(route.params.code).toUpperCase()
 live.watchMachine(code)
+useHead({ title: `Andon ${code} · Andon & OEE` })
+useScreenAwake() // layar TV tidak meredup di tengah shift
 onUnmounted(() => live.stop(code))
 
 const wo = computed(() => s.value?.workOrder)
@@ -94,17 +99,17 @@ onUnmounted(() => clearTimeout(hideTimer))
       :ui="{ title: 'text-2xl', description: 'text-lg' }"
     />
 
-    <main v-if="s" class="grid flex-1 grid-cols-12 gap-4">
+    <div v-if="s" class="grid flex-1 grid-cols-12 gap-3 sm:gap-4">
       <!-- 4.2 Identitas produk -->
       <UCard class="col-span-12 lg:col-span-4">
         <template v-if="wo">
           <p class="text-lg text-muted">
             {{ wo.number }}
           </p>
-          <p class="text-4xl font-semibold text-highlighted">
+          <p class="text-2xl font-semibold text-highlighted sm:text-4xl">
             {{ wo.partNumber }}
           </p>
-          <p class="text-2xl">
+          <p class="text-lg sm:text-2xl">
             {{ wo.partName }}
           </p>
         </template>
@@ -118,7 +123,7 @@ onUnmounted(() => clearTimeout(hideTimer))
         <p class="text-lg text-muted">
           CT aktual / rencana
         </p>
-        <p class="text-5xl font-bold tabular-nums" :class="CT_CLASS[ctColor]">
+        <p class="text-4xl font-bold tabular-nums sm:text-5xl" :class="CT_CLASS[ctColor]">
           {{ formatNumber(s.lastCtSec, { digits: 1 }) }}
         </p>
         <p class="text-xl tabular-nums">
@@ -131,7 +136,7 @@ onUnmounted(() => clearTimeout(hideTimer))
         <p class="text-lg text-muted">
           Output
         </p>
-        <p class="text-6xl font-bold tabular-nums text-highlighted">
+        <p class="text-4xl font-bold tabular-nums sm:text-6xl text-highlighted">
           {{ formatNumber(s.output) }}
         </p>
         <p class="text-xl tabular-nums">
@@ -149,7 +154,14 @@ onUnmounted(() => clearTimeout(hideTimer))
 
       <!-- 4.6 Grafik Planning -->
       <UCard class="col-span-12 lg:col-span-8">
-        <ChartBase :option="planningOption" height="260px" />
+        <!-- Legenda ditulis di sini: seri `custom` ECharts tidak punya legenda per jenis -->
+        <ul class="mb-2 flex flex-wrap gap-x-4 gap-y-1 text-base text-muted" aria-label="Keterangan warna">
+          <li v-for="activity in ACTIVITY" :key="activity.label" class="flex items-center gap-1.5">
+            <span class="size-3 rounded-sm" :style="{ backgroundColor: activity.color }" />
+            {{ activity.label }}
+          </li>
+        </ul>
+        <ChartBase :option="planningOption" height="230px" />
       </UCard>
 
       <!-- 4.8 Total downtime: angka paling menentukan, paling besar -->
@@ -157,7 +169,7 @@ onUnmounted(() => clearTimeout(hideTimer))
         <p class="text-lg text-muted">
           Total downtime shift ini
         </p>
-        <p class="text-7xl font-bold tabular-nums text-error">
+        <p class="text-5xl font-bold tabular-nums sm:text-7xl" :class="s.downtimeSec > 0 ? 'text-error' : 'text-highlighted'">
           {{ formatDuration(s.downtimeSec) }}
         </p>
       </UCard>
@@ -166,7 +178,7 @@ onUnmounted(() => clearTimeout(hideTimer))
       <UCard class="col-span-12 overflow-auto">
         <HourlyTable :rows="s.hourly" />
       </UCard>
-    </main>
+    </div>
 
     <USkeleton v-else-if="!error" class="h-96" />
 

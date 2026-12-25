@@ -9,14 +9,15 @@
  */
 import { computed, ref, useTemplateRef } from 'vue'
 import { oeeSessions } from '../../api/reports'
+import { METRIC_COLORS } from '../../config/seriesColors'
 import { useReport } from '../../composables/useReport'
 import { useSharedFilter } from '../../composables/useSharedFilter'
 import { downloadChart, exportName, exportToXlsx } from '../../utils/export'
 import { formatDateOnly } from '../../utils/date'
-import { formatNumber, formatPcs, formatPercent } from '../../utils/format'
+import { formatNumber, formatPcs, formatPercent, formatPoints } from '../../utils/format'
 import { toParams } from '../../utils/reportFilter'
 
-definePage({ meta: { permission: 'analytics:read' } })
+definePage({ meta: { title: 'OEE', permission: 'analytics:read' } })
 
 const { data, loading, error, load, reload } = useReport('oee')
 const { filter, error: filterError } = useSharedFilter(load)
@@ -34,12 +35,12 @@ function kpi(key) {
 }
 
 const OEE = 'OEE'
-const percentAxis = { type: 'value', min: 0, max: 1, axisLabel: { formatter: value => formatPercent(value) } }
+const percentAxis = { type: 'value', min: 0, max: 1, axisLabel: { formatter: value => `${formatNumber(value * 100)}%` } }
 
 const trendOption = computed(() => ({
   tooltip: { trigger: 'axis', valueFormatter: value => formatPercent(value) },
-  legend: { top: 0 },
-  grid: { left: 56, right: 24, bottom: 32, top: 40 },
+  legend: { top: 0, type: 'scroll' },
+  grid: { left: 48, right: 16, bottom: 32, top: 40 },
   xAxis: { type: 'category', data: series.value.map(row => formatDateOnly(row.productionDate, 'd MMM')) },
   yAxis: percentAxis,
   series: [
@@ -48,23 +49,30 @@ const trendOption = computed(() => ({
       type: 'line',
       symbolSize: 8,
       lineStyle: { width: 3 },
+      color: METRIC_COLORS.oee,
       data: series.value.map(row => row.oee),
       markLine: summary.value?.target === null || summary.value?.target === undefined
         ? undefined
-        : { symbol: 'none', data: [{ yAxis: summary.value.target }], label: { formatter: `Target ${formatPercent(summary.value.target)}` }, lineStyle: { type: 'dashed' } }
+        : { symbol: 'none', data: [{ yAxis: summary.value.target }], label: { show: false }, lineStyle: { type: 'dashed' } }
     },
-    { name: 'Availability', type: 'line', data: series.value.map(row => row.availability) },
-    { name: 'Performance', type: 'line', data: series.value.map(row => row.performance) },
-    { name: 'Quality', type: 'line', data: series.value.map(row => row.quality) }
+    { name: 'Availability', type: 'line', color: METRIC_COLORS.availability, data: series.value.map(row => row.availability) },
+    { name: 'Performance', type: 'line', color: METRIC_COLORS.performance, data: series.value.map(row => row.performance) },
+    { name: 'Quality', type: 'line', color: METRIC_COLORS.quality, data: series.value.map(row => row.quality) }
   ]
 }))
+
+// Target ditulis di keterangan: labelnya di grafik selalu menimpa garis A dan P yang berdekatan
+const trendDescription = computed(() => {
+  const target = summary.value?.target
+  return `${target === null || target === undefined ? '' : `Garis putus-putus = target ${formatPercent(target)}. `}Klik titik OEE untuk melihat sesi pada tanggal itu`
+})
 
 const machineOption = computed(() => ({
   tooltip: { trigger: 'axis', valueFormatter: value => formatPercent(value) },
   grid: { left: 72, right: 24, bottom: 32, top: 16 },
   xAxis: percentAxis,
   yAxis: { type: 'category', inverse: true, data: machines.value.map(row => row.machineCode) },
-  series: [{ name: OEE, type: 'bar', data: machines.value.map(row => row.oee) }]
+  series: [{ name: OEE, type: 'bar', color: METRIC_COLORS.oee, barMaxWidth: 20, itemStyle: { borderRadius: [0, 4, 4, 0] }, data: machines.value.map(row => row.oee) }]
 }))
 
 // ---------------------------------------------------------------------------
@@ -109,7 +117,7 @@ const sessionColumns = [
   { accessorKey: 'shiftName', header: 'Shift' },
   { accessorKey: 'workOrderNumber', header: 'Work order' },
   { accessorKey: 'partNumber', header: 'Part' },
-  { accessorKey: 'actual', header: 'Actual', cell: ({ row }) => formatPcs(row.original.actual) },
+  { accessorKey: 'actual', header: 'Aktual', cell: ({ row }) => formatPcs(row.original.actual) },
   { accessorKey: 'ng', header: 'NG', cell: ({ row }) => formatPcs(row.original.ng) },
   { accessorKey: 'availability', header: 'A', cell: ({ row }) => formatPercent(row.original.availability) },
   { accessorKey: 'performance', header: 'P', cell: ({ row }) => formatPercent(row.original.performance) },
@@ -155,6 +163,8 @@ function onExportXlsx() {
     <template #actions>
       <UButton
         label="PNG"
+        aria-label="Unduh grafik PNG"
+        :ui="{ label: 'hidden sm:inline' }"
         icon="i-lucide-image-down"
         color="neutral"
         variant="outline"
@@ -163,6 +173,8 @@ function onExportXlsx() {
       />
       <UButton
         label="Excel"
+        aria-label="Unduh Excel"
+        :ui="{ label: 'hidden sm:inline' }"
         icon="i-lucide-file-spreadsheet"
         color="neutral"
         variant="outline"
@@ -180,13 +192,14 @@ function onExportXlsx() {
       description="Belum ada sesi shift terkunci yang bisa dihitung OEE-nya pada rentang ini."
     />
 
-    <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div class="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
       <KpiCard
         label="OEE"
         :value="kpi('oee')"
         :target="summary.target"
         :delta="summary.oeeDelta"
         :formatter="formatPercent"
+        :delta-formatter="formatPoints"
         icon="i-lucide-gauge"
       />
       <KpiCard
@@ -194,6 +207,7 @@ function onExportXlsx() {
         :value="kpi('availability')"
         :delta="summary.availabilityDelta"
         :formatter="formatPercent"
+        :delta-formatter="formatPoints"
         icon="i-lucide-clock"
       />
       <KpiCard
@@ -201,6 +215,7 @@ function onExportXlsx() {
         :value="kpi('performance')"
         :delta="summary.performanceDelta"
         :formatter="formatPercent"
+        :delta-formatter="formatPoints"
         icon="i-lucide-zap"
       />
       <KpiCard
@@ -208,6 +223,7 @@ function onExportXlsx() {
         :value="kpi('quality')"
         :delta="summary.qualityDelta"
         :formatter="formatPercent"
+        :delta-formatter="formatPoints"
         icon="i-lucide-badge-check"
       />
     </div>
@@ -219,7 +235,7 @@ function onExportXlsx() {
       </template>
     </p>
 
-    <UPageCard title="Tren OEE harian" description="Klik titik OEE untuk melihat sesi pada tanggal itu" variant="subtle">
+    <UPageCard title="Tren OEE harian" :description="trendDescription" variant="subtle">
       <ChartBase
         ref="trendChart"
         :option="trendOption"

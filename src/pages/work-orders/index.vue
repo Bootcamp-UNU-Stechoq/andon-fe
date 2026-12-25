@@ -9,21 +9,24 @@
  * - Operator hanya menerima WO mesinnya karena BE yang menyaring; FE tidak
  *   boleh menyaring sendiri dengan machineId
  */
-import { computed, reactive, ref, useTemplateRef } from 'vue'
+import { computed, reactive, ref, useTemplateRef, watch } from 'vue'
 import { z } from 'zod'
 import { listOptions } from '../../api/lookups'
 import { setFormErrors } from '../../utils/formErrors'
 import * as workOrdersApi from '../../api/workOrders'
 import { ALL, useCrudList } from '../../composables/useCrudList'
+import { useApprovalsStore } from '../../stores/approvals'
 import { useAuthStore } from '../../stores/auth'
 import { WO_STATUS, availableActions, getWoStatus } from '../../config/workOrder'
 import { formatDateOnly, todayWib } from '../../utils/date'
 import { formatNumber } from '../../utils/format'
+import FilterToolbar from '../../components/FilterToolbar.vue'
 import ReasonModal from '../../components/ReasonModal.vue'
 
-definePage({ meta: { permission: 'workorder:read' } })
+definePage({ meta: { title: 'Work order', permission: 'workorder:read' } })
 
 const auth = useAuthStore()
+const approvals = useApprovalsStore()
 const toast = useToast()
 
 // ---------------------------------------------------------------------------
@@ -40,7 +43,10 @@ const statusOptions = [
   ...Object.entries(WO_STATUS).map(([value, status]) => ({ label: status.label, value }))
 ]
 
-const columns = [
+// Kolom centang hanya untuk yang bisa mengajukan atau menyetujui
+const selectable = computed(() => auth.can('workorder:write') || auth.can('workorder:approve'))
+const columns = computed(() => [
+  ...(selectable.value ? [{ id: 'select', header: '' }] : []),
   { accessorKey: 'number', header: 'Nomor' },
   { accessorKey: 'productionDate', header: 'Tanggal' },
   { accessorKey: 'shiftName', header: 'Shift' },
@@ -49,7 +55,7 @@ const columns = [
   { accessorKey: 'plannedQty', header: 'Rencana' },
   { accessorKey: 'status', header: 'Status' },
   { id: 'actions', header: '' }
-]
+])
 
 const isFiltered = computed(() => Boolean(search.value || filters.status !== ALL || filters.productionDate))
 
@@ -77,6 +83,7 @@ async function runAction(wo, action, reason) {
     // Status baru dari BE, bukan ditebak di FE. Baris diganti tanpa memuat ulang tabel.
     rows.value = rows.value.map(row => (row.id === updated.id ? updated : row))
     reasonOpen.value = false
+    approvals.refresh()
     toast.add({ title: `${updated.number}: ${getWoStatus(updated.status).label}`, color: 'success', icon: 'i-lucide-check' })
   } catch (err) {
     // Status sudah diubah orang lain sejak daftar dimuat: muat ulang agar sesuai kenyataan
@@ -84,6 +91,72 @@ async function runAction(wo, action, reason) {
     toast.add({ title: 'Aksi ditolak', description: err.message, color: 'error', icon: 'i-lucide-circle-alert' })
   } finally {
     busy.value = false
+  }
+}
+
+// ---------------------------------------------------------------------------
+// 2a. Aksi massal: ajukan atau setujui beberapa WO sekaligus
+// ---------------------------------------------------------------------------
+
+// Tolak dan batalkan sengaja tidak ada di sini: alasannya harus per WO
+const BULK_ACTIONS = ['submit', 'approve']
+
+const selectedIds = ref([])
+const bulkRunning = ref(false)
+
+// Pilihan hanya berlaku untuk baris yang sedang tampil
+watch(rows, () => {
+  selectedIds.value = selectedIds.value.filter(id => rows.value.some(row => row.id === id))
+})
+
+const bulkActionsOf = wo => availableActions(wo.status, auth.can).filter(action => BULK_ACTIONS.includes(action.key))
+const selectableRows = computed(() => rows.value.filter(row => bulkActionsOf(row).length > 0))
+const allSelected = computed(() => {
+  if (!selectedIds.value.length) return false
+  return selectedIds.value.length === selectableRows.value.length ? true : 'indeterminate'
+})
+
+function toggleAll(value) {
+  selectedIds.value = value === true ? selectableRows.value.map(row => row.id) : []
+}
+
+function toggleRow(id, value) {
+  selectedIds.value = value ? [...selectedIds.value, id] : selectedIds.value.filter(item => item !== id)
+}
+
+// Satu tombol per aksi, berisi hanya WO terpilih yang statusnya cocok
+const bulkGroups = computed(() => BULK_ACTIONS
+  .map((key) => {
+    const targets = rows.value.filter(row => selectedIds.value.includes(row.id)
+      && bulkActionsOf(row).some(action => action.key === key))
+    return { key, targets, label: `${key === 'submit' ? 'Ajukan' : 'Setujui'} ${targets.length} WO` }
+  })
+  .filter(group => group.targets.length > 0))
+
+async function runBulk(group) {
+  bulkRunning.value = true
+  const failed = []
+  // Berurutan, bukan serentak: satu penolakan tidak mengganggu yang lain dan
+  // riwayat di BE tercatat menurut urutan daftar
+  for (const wo of group.targets) {
+    try {
+      const updated = await workOrdersApi.runAction(wo.id, group.key)
+      rows.value = rows.value.map(row => (row.id === updated.id ? updated : row))
+      toggleRow(wo.id, false)
+    } catch (err) {
+      failed.push(`${wo.number}: ${err.message}`)
+    }
+  }
+  bulkRunning.value = false
+  approvals.refresh()
+
+  const done = group.targets.length - failed.length
+  if (done > 0) {
+    toast.add({ title: `${done} WO ${group.key === 'submit' ? 'diajukan' : 'disetujui'}`, color: 'success', icon: 'i-lucide-check' })
+  }
+  if (failed.length > 0) {
+    toast.add({ title: `${failed.length} WO gagal`, description: failed.join('; '), color: 'error', icon: 'i-lucide-circle-alert', duration: 10000 })
+    reload() // status di layar mungkin sudah usang
   }
 }
 
@@ -197,43 +270,51 @@ async function generate() {
             v-if="auth.can('workorder:write')"
             icon="i-lucide-plus"
             label="Tambah draft"
+            aria-label="Tambah draft"
             variant="outline"
+            :ui="{ label: 'hidden sm:inline' }"
             @click="openCreate"
           />
           <UButton
             v-if="auth.can('workorder:write')"
             icon="i-lucide-calendar-plus"
-            label="Bentuk WO dari rencana"
+            label="Bentuk dari rencana"
+            aria-label="Bentuk WO dari rencana"
+            :ui="{ label: 'hidden sm:inline' }"
             @click="openGenerate"
           />
         </template>
       </UDashboardNavbar>
 
-      <UDashboardToolbar>
-        <template #left>
-          <UInput
-            v-model="search"
-            icon="i-lucide-search"
-            placeholder="Cari nomor WO, mesin, atau part…"
-            class="w-full sm:w-56"
-          />
-          <USelect v-model="filters.status" :items="statusOptions" class="w-52" />
-          <UInput
-            v-model="filters.productionDate"
-            type="date"
-            aria-label="Tanggal produksi"
-            class="w-44"
-          />
-          <UButton
-            v-if="filters.productionDate"
-            icon="i-lucide-x"
-            color="neutral"
-            variant="ghost"
-            aria-label="Hapus filter tanggal"
-            @click="filters.productionDate = ''"
-          />
-        </template>
-      </UDashboardToolbar>
+      <FilterToolbar>
+        <UInput
+          v-model="search"
+          icon="i-lucide-search"
+          placeholder="Cari nomor WO, mesin, atau part…"
+          aria-label="Cari work order"
+          class="w-full sm:w-64"
+        />
+        <USelect
+          v-model="filters.status"
+          :items="statusOptions"
+          aria-label="Filter status"
+          class="min-w-0 flex-1 sm:w-52 sm:flex-none"
+        />
+        <UInput
+          v-model="filters.productionDate"
+          type="date"
+          aria-label="Tanggal produksi"
+          class="min-w-0 flex-1 sm:w-44 sm:flex-none"
+        />
+        <UButton
+          v-if="filters.productionDate"
+          icon="i-lucide-x"
+          color="neutral"
+          variant="ghost"
+          aria-label="Hapus filter tanggal"
+          @click="filters.productionDate = ''"
+        />
+      </FilterToolbar>
     </template>
 
     <template #body>
@@ -252,8 +333,26 @@ async function generate() {
         :data="rows"
         :columns="columns"
         :loading="loading"
-        class="shrink-0"
+        class="hidden shrink-0 md:block"
       >
+        <template #select-header>
+          <UCheckbox
+            :model-value="allSelected"
+            :disabled="!selectableRows.length || bulkRunning"
+            aria-label="Pilih semua WO yang bisa diajukan atau disetujui"
+            @update:model-value="toggleAll"
+          />
+        </template>
+        <template #select-cell="{ row }">
+          <UCheckbox
+            v-if="bulkActionsOf(row.original).length"
+            :model-value="selectedIds.includes(row.original.id)"
+            :disabled="bulkRunning"
+            :aria-label="`Pilih ${row.original.number}`"
+            @update:model-value="value => toggleRow(row.original.id, value)"
+          />
+        </template>
+
         <template #number-cell="{ row }">
           <ULink :to="`/work-orders/${row.original.id}`" class="font-medium text-primary tabular-nums">
             {{ row.original.number }}
@@ -289,7 +388,7 @@ async function generate() {
               size="sm"
               variant="soft"
               :color="action.needsReason ? 'error' : 'primary'"
-              :disabled="busy"
+              :disabled="busy || bulkRunning"
               @click="onAction(row.original, action)"
             />
           </div>
@@ -305,11 +404,84 @@ async function generate() {
         </template>
       </UTable>
 
+      <!-- Ponsel: satu WO satu kartu, tabel delapan kolom tidak muat -->
+      <div v-if="!error" class="flex flex-col gap-3 md:hidden">
+        <template v-if="loading && !rows.length">
+          <USkeleton v-for="n in 4" :key="n" class="h-32" />
+        </template>
+        <UEmpty
+          v-else-if="!rows.length"
+          icon="i-lucide-clipboard-list"
+          :title="isFiltered ? 'Tidak ada work order yang cocok' : 'Belum ada work order'"
+          variant="naked"
+        />
+        <article v-for="wo in rows" :key="wo.id" class="flex flex-col gap-2 rounded-lg p-3 ring ring-default">
+          <div class="flex items-start justify-between gap-2">
+            <div class="flex min-w-0 items-center gap-2">
+              <UCheckbox
+                v-if="selectable && bulkActionsOf(wo).length"
+                :model-value="selectedIds.includes(wo.id)"
+                :disabled="bulkRunning"
+                :aria-label="`Pilih ${wo.number}`"
+                @update:model-value="value => toggleRow(wo.id, value)"
+              />
+              <ULink :to="`/work-orders/${wo.id}`" class="truncate font-medium text-primary tabular-nums">
+                {{ wo.number }}
+              </ULink>
+            </div>
+            <UBadge :label="getWoStatus(wo.status).label" :color="getWoStatus(wo.status).color" variant="subtle" />
+          </div>
+          <p class="text-sm text-muted">
+            {{ formatDateOnly(wo.productionDate) }} · {{ wo.shiftName ?? '-' }} · {{ wo.machineCode }}
+          </p>
+          <p class="text-sm">
+            {{ wo.partNumber }} · <span class="font-medium tabular-nums">{{ formatNumber(wo.plannedQty) }} pcs</span>
+          </p>
+          <div v-if="availableActions(wo.status, auth.can).length" class="flex flex-wrap gap-2">
+            <UButton
+              v-for="action in availableActions(wo.status, auth.can)"
+              :key="action.key"
+              :label="action.label"
+              variant="soft"
+              :color="action.needsReason ? 'error' : 'primary'"
+              :disabled="busy || bulkRunning"
+              @click="onAction(wo, action)"
+            />
+          </div>
+        </article>
+      </div>
+
+      <!-- Bilah aksi massal menempel di bawah selama ada yang dipilih -->
+      <div
+        v-if="selectedIds.length"
+        class="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-elevated p-3 shadow-lg ring ring-default"
+      >
+        <span class="text-sm font-medium text-highlighted">{{ selectedIds.length }} WO dipilih</span>
+        <div class="flex flex-wrap gap-2">
+          <UButton
+            label="Batal pilih"
+            color="neutral"
+            variant="ghost"
+            :disabled="bulkRunning"
+            @click="selectedIds = []"
+          />
+          <UButton
+            v-for="group in bulkGroups"
+            :key="group.key"
+            :label="group.label"
+            icon="i-lucide-check"
+            :loading="bulkRunning"
+            @click="runBulk(group)"
+          />
+        </div>
+      </div>
+
       <div v-if="!error" class="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-default pt-4">
         <p class="text-sm text-muted">
           Total {{ meta.total }} work order
         </p>
         <UPagination
+          v-if="meta.total > meta.limit"
           v-model:page="page"
           :total="meta.total"
           :items-per-page="meta.limit"

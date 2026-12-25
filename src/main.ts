@@ -11,6 +11,7 @@ import ui from '@nuxt/ui/vue-plugin'
 
 import App from './App.vue'
 import { installGuards } from './router/guards'
+import { installChunkRecovery } from './router/recovery'
 import { flattenRouteGroups } from './router/flattenRoutes'
 import { setRouter } from './api/client'
 import { useAuthStore } from './stores/auth'
@@ -39,6 +40,7 @@ app.use(pinia)
 // mengeluarkan pengguna selama tokennya masih berlaku.
 useAuthStore(pinia).restore().finally(() => {
   installGuards(router)
+  installChunkRecovery(router)
   setRouter(router)
   app.use(router)
   app.use(ui)

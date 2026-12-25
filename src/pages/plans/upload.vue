@@ -16,7 +16,7 @@ import * as monthlyPlansApi from '../../api/monthlyPlans'
 import { formatNumber } from '../../utils/format'
 import { todayWib } from '../../utils/date'
 
-definePage({ meta: { permission: 'workorder:write' } })
+definePage({ meta: { title: 'Rencana bulanan', permission: 'workorder:write' } })
 
 const toast = useToast()
 
@@ -142,7 +142,12 @@ async function commit() {
         description="Nomor di kolom Baris adalah nomor baris di Excel."
       />
 
-      <UTable :data="shown" :columns="columns" class="shrink-0">
+      <UTable
+        v-if="rows.length"
+        :data="shown"
+        :columns="columns"
+        class="shrink-0"
+      >
         <template #result-cell="{ row }">
           <UBadge
             v-if="!row.original.errors.length"
@@ -157,16 +162,14 @@ async function commit() {
             </li>
           </ul>
         </template>
-
-        <template #empty>
-          <UEmpty
-            icon="i-lucide-file-spreadsheet"
-            title="Belum ada pratinjau"
-            description="Pilih bulan dan berkas .xlsx, lalu tekan Pratinjau."
-            variant="naked"
-          />
-        </template>
       </UTable>
+      <UEmpty
+        v-else
+        icon="i-lucide-file-spreadsheet"
+        title="Belum ada pratinjau"
+        description="Pilih bulan dan berkas .xlsx, lalu tekan Pratinjau."
+        variant="naked"
+      />
     </template>
   </UDashboardPanel>
 </template>

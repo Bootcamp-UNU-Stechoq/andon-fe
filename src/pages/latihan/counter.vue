@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { useSelectedMachineStore } from '../../stores/selectedMachine'
 
-definePage({ meta: { permission: 'masterdata:read' } })
+definePage({ meta: { title: 'Latihan penghitung', permission: 'masterdata:read' } })
 
 const selection = useSelectedMachineStore()
 const toast = useToast()

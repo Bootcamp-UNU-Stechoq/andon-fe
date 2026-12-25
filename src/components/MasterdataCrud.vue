@@ -4,6 +4,8 @@ import { createMasterdataApi } from '../api/masterdata'
 import { listOptions } from '../api/lookups'
 import { ALL, useCrudList } from '../composables/useCrudList'
 import { useAuthStore } from '../stores/auth'
+import { formatNumber } from '../utils/format'
+import FilterToolbar from './FilterToolbar.vue'
 import MasterdataForm from './MasterdataForm.vue'
 
 const props = defineProps({
@@ -76,6 +78,21 @@ async function toggleActive(row, isActive) {
   }
 }
 
+// Isi satu field untuk kartu ponsel dan kolom enum
+function display(field, row) {
+  const value = row[field.key]
+  if (field.type === 'multi-select') return selectedLabels(field.key, value)
+  if (field.lookup) return selectedLabel(field.key, value)
+  if (field.optionLabels) return field.optionLabels[value] ?? value ?? '-'
+  if (field.type === 'number') return formatNumber(value, { digits: Number.isInteger(value) ? 0 : 1 })
+  return value || '-'
+}
+
+// Judul kartu: kode lalu nama; pengguna lebih dikenal dari namanya daripada NIK
+const cardFields = fields.filter(field => field.table !== false)
+if (props.config.resource === '/users') cardFields.sort((a, b) => (b.key === 'name') - (a.key === 'name'))
+const enumFields = fields.filter(field => field.optionLabels)
+
 function selectedLabel(key, value) {
   return lookupOptions[key]?.find(option => option.value === value)?.label ?? '-'
 }
@@ -97,29 +114,35 @@ function selectedLabels(key, values) {
             v-if="auth.can('masterdata:write')"
             icon="i-lucide-plus"
             :label="`Tambah ${config.singular}`"
+            :aria-label="`Tambah ${config.singular}`"
+            :ui="{ label: 'hidden sm:inline' }"
             @click="editor?.openCreate()"
           />
         </template>
       </UDashboardNavbar>
 
-      <UDashboardToolbar>
-        <template #left>
-          <UInput
-            v-model="search"
-            icon="i-lucide-search"
-            :placeholder="`Cari ${config.title.toLowerCase()}…`"
-            class="w-full sm:w-64"
-          />
-          <USelect v-model="filters.active" :items="statusOptions" class="w-40" />
-          <USelect
-            v-if="config.roleFilter"
-            v-model="filters.roleId"
-            :items="[{ label: 'Semua peran', value: ALL }, ...(lookupOptions.roleId ?? []).map(option => ({ ...option, value: String(option.value) }))]"
-            value-key="value"
-            class="w-40"
-          />
-        </template>
-      </UDashboardToolbar>
+      <FilterToolbar>
+        <UInput
+          v-model="search"
+          icon="i-lucide-search"
+          :placeholder="`Cari ${config.title.toLowerCase()}…`"
+          class="w-full sm:w-64"
+        />
+        <USelect
+          v-model="filters.active"
+          :items="statusOptions"
+          aria-label="Filter status"
+          class="min-w-0 flex-1 sm:w-40 sm:flex-none"
+        />
+        <USelect
+          v-if="config.roleFilter"
+          v-model="filters.roleId"
+          :items="[{ label: 'Semua peran', value: ALL }, ...(lookupOptions.roleId ?? []).map(option => ({ ...option, value: String(option.value) }))]"
+          value-key="value"
+          aria-label="Filter peran"
+          class="min-w-0 flex-1 sm:w-40 sm:flex-none"
+        />
+      </FilterToolbar>
     </template>
 
     <template #body>
@@ -152,7 +175,7 @@ function selectedLabels(key, values) {
         :data="rows"
         :columns="columns"
         :loading="loading"
-        class="shrink-0"
+        class="hidden shrink-0 md:block"
       >
         <template #line-header="{ column }">
           <UButton
@@ -181,6 +204,9 @@ function selectedLabels(key, values) {
         </template>
         <template #itemIds-cell="{ row }">
           {{ selectedLabels('itemIds', row.original.itemIds) }}
+        </template>
+        <template v-for="field in enumFields" :key="field.key" #[`${field.key}-cell`]="{ row }">
+          {{ display(field, row.original) }}
         </template>
         <template #isActive-cell="{ row }">
           <USwitch
@@ -220,11 +246,78 @@ function selectedLabels(key, values) {
         </template>
       </UTable>
 
+      <!-- Ponsel: satu data satu kartu. Dua field pertama jadi judul, sisanya di bawah -->
+      <div v-if="!error" class="flex flex-col gap-3 md:hidden">
+        <template v-if="loading && !rows.length">
+          <USkeleton v-for="n in 4" :key="n" class="h-24" />
+        </template>
+        <UEmpty
+          v-else-if="!rows.length"
+          :icon="config.icon"
+          :title="`Tidak ada ${config.title.toLowerCase()}`"
+          variant="naked"
+        />
+        <article v-for="row in rows" :key="row.id" class="flex flex-col gap-2 rounded-lg p-3 ring ring-default">
+          <div class="flex items-start justify-between gap-2">
+            <component
+              :is="config.resource === '/machines' ? 'RouterLink' : 'div'"
+              :to="config.resource === '/machines' ? `/masterdata/machines/${row.id}` : undefined"
+              class="min-w-0"
+            >
+              <p class="truncate font-medium text-highlighted">
+                {{ display(cardFields[0], row) }}
+              </p>
+              <p class="truncate text-sm text-muted">
+                {{ display(cardFields[1], row) }}
+              </p>
+            </component>
+            <UButton
+              v-if="auth.can('masterdata:write')"
+              icon="i-lucide-pencil"
+              color="neutral"
+              variant="ghost"
+              :aria-label="`Ubah ${config.singular} ${row.name ?? row.partName ?? row.email}`"
+              @click="editor?.openEdit(row)"
+            />
+          </div>
+          <dl v-if="cardFields.length > 2" class="grid gap-1 text-sm">
+            <div v-for="field in cardFields.slice(2)" :key="field.key" class="flex justify-between gap-4">
+              <dt class="shrink-0 text-muted">
+                {{ field.label }}
+              </dt>
+              <dd class="min-w-0 text-right wrap-break-word">
+                {{ display(field, row) }}
+              </dd>
+            </div>
+          </dl>
+          <USwitch
+            v-if="auth.can('masterdata:write')"
+            :model-value="row.isActive"
+            :label="row.isActive ? 'Aktif' : 'Nonaktif'"
+            :loading="togglingId === row.id"
+            :disabled="togglingId === row.id"
+            @update:model-value="value => toggleActive(row, value)"
+          />
+          <UBadge
+            v-else
+            :label="row.isActive ? 'Aktif' : 'Nonaktif'"
+            :color="row.isActive ? 'success' : 'neutral'"
+            variant="subtle"
+            class="self-start"
+          />
+        </article>
+      </div>
+
       <div v-if="!error" class="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-default pt-4">
         <p class="text-sm text-muted">
           Total {{ meta.total }} {{ config.title.toLowerCase() }}
         </p>
-        <UPagination v-model:page="page" :total="meta.total" :items-per-page="meta.limit" />
+        <UPagination
+          v-if="meta.total > meta.limit"
+          v-model:page="page"
+          :total="meta.total"
+          :items-per-page="meta.limit"
+        />
       </div>
     </template>
   </UDashboardPanel>

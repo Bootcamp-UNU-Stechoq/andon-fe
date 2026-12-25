@@ -17,7 +17,7 @@ const HOME_BY_ROLE = {
 export const useAuthStore = defineStore('auth', () => {
   /** @type {import('vue').Ref<string | null>} */
   const token = ref(null)
-  /** @type {import('vue').Ref<{ id: number, name: string, role: string } | null>} */
+  /** @type {import('vue').Ref<{ id: number, name: string, role: string, email: string | null, nik: string | null } | null>} */
   const user = ref(null)
   /** @type {import('vue').Ref<string[]>} */
   const permissions = ref([])
@@ -45,7 +45,7 @@ export const useAuthStore = defineStore('auth', () => {
 
   async function fetchMe() {
     const me = await authApi.me()
-    user.value = { id: me.id, name: me.name, role: me.role }
+    user.value = { id: me.id, name: me.name, role: me.role, email: me.email ?? null, nik: me.nik ?? null }
     // `permissions` di /auth/me masih usulan ke BE; bila tidak ada, pakai
     // salinan tabel izin seeder di config/permissions.js
     permissions.value = me.permissions ?? permissionsForRole(me.role)
@@ -59,6 +59,12 @@ export const useAuthStore = defineStore('auth', () => {
     restoreError.value = null
     await fetchMe()
     return user.value
+  }
+
+  /** Ganti kata sandi sendiri. Sesi di perangkat lain berakhir, sesi ini berlanjut dengan token baru. */
+  async function changePassword(payload) {
+    const result = await authApi.changePassword(payload)
+    setToken(result.accessToken)
   }
 
   function logout(reason = null) {
@@ -104,6 +110,7 @@ export const useAuthStore = defineStore('auth', () => {
     login,
     setToken,
     fetchMe,
+    changePassword,
     logout,
     restore
   }

@@ -1,12 +1,14 @@
 <script setup>
-import { computed, reactive, ref, useTemplateRef } from 'vue'
+import { computed, onUnmounted, reactive, ref, useTemplateRef } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { z } from 'zod'
 import { useAuthStore } from '../stores/auth'
+import { formatDuration } from '../utils/format'
 import { setFormErrors } from '../utils/formErrors'
+import PasswordInput from '../components/PasswordInput.vue'
 
 // Halaman publik dengan layout polos (tanpa sidebar)
-definePage({ meta: { public: true, layout: 'blank' } })
+definePage({ meta: { title: 'Masuk', public: true, layout: 'blank' } })
 
 const auth = useAuthStore()
 const route = useRoute()
@@ -73,6 +75,23 @@ async function retryRestore() {
   }
 }
 
+// 429 TOO_MANY_ATTEMPTS: tombol dikunci sampai jeda dari BE habis, supaya
+// pengguna tidak terus mencoba dan memperpanjang penguncian
+const lockedSec = ref(0)
+let lockTimer = null
+
+function lockFor(seconds) {
+  clearInterval(lockTimer)
+  lockedSec.value = seconds
+  lockTimer = setInterval(() => {
+    lockedSec.value -= 1
+    if (lockedSec.value > 0) return
+    clearInterval(lockTimer)
+    errorMessage.value = ''
+  }, 1000)
+}
+onUnmounted(() => clearInterval(lockTimer))
+
 // @submit hanya terpanggil bila validasi schema lolos
 async function onSubmit(event) {
   loading.value = true
@@ -86,6 +105,7 @@ async function onSubmit(event) {
     // VALIDATION_ERROR juga ditempelkan ke field yang bersangkutan
     errorMessage.value = error.message
     setFormErrors(form.value, error)
+    if (error.code === 'TOO_MANY_ATTEMPTS' && error.details?.retryAfterSec > 0) lockFor(error.details.retryAfterSec)
   } finally {
     loading.value = false
   }
@@ -93,15 +113,15 @@ async function onSubmit(event) {
 </script>
 
 <template>
-  <div class="flex min-h-svh items-center justify-center p-4">
-    <UPageCard class="w-full max-w-sm" variant="subtle">
+  <div class="flex min-h-svh items-center justify-center bg-muted p-4">
+    <UPageCard class="w-full max-w-sm">
       <div class="space-y-1 text-center">
-        <img src="/logo.svg" alt="" class="mx-auto size-10">
+        <img src="/logo.svg" alt="" class="mx-auto mb-3 size-14">
         <h1 class="text-xl font-semibold text-highlighted">
-          Masuk
+          Andon & OEE
         </h1>
         <p class="text-sm text-muted">
-          Andon Monitoring System & OEE
+          Masuk untuk memantau dan menjalankan produksi
         </p>
       </div>
 
@@ -128,17 +148,14 @@ async function onSubmit(event) {
             type="email"
             autocomplete="username"
             placeholder="nama@perusahaan.id"
+            size="lg"
+            autofocus
             class="w-full"
           />
         </UFormField>
 
         <UFormField label="Kata sandi" name="password" required>
-          <UInput
-            v-model="state.password"
-            type="password"
-            autocomplete="current-password"
-            class="w-full"
-          />
+          <PasswordInput v-model="state.password" size="lg" />
         </UFormField>
 
         <UAlert
@@ -151,11 +168,17 @@ async function onSubmit(event) {
 
         <UButton
           type="submit"
-          label="Masuk"
+          :label="lockedSec > 0 ? `Coba lagi dalam ${formatDuration(lockedSec)}` : 'Masuk'"
+          size="lg"
           block
           :loading="loading"
+          :disabled="lockedSec > 0"
         />
       </UForm>
+
+      <p class="text-center text-xs text-muted">
+        Lupa kata sandi? Hubungi admin untuk mengatur ulang.
+      </p>
 
       <div v-if="showDemoAccounts" class="space-y-2 border-t border-default pt-4">
         <p class="text-xs text-muted">

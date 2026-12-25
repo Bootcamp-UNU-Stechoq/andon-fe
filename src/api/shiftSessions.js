@@ -53,3 +53,13 @@ export async function mockCycles(shiftSessionId) {
   const response = await client.get('/__mock/cycles', { baseURL: '', params: { shiftSessionId } })
   return response.data.meta.total
 }
+
+/**
+ * Akhiri paksa shift yang ditinggalkan operator (workorder:approve).
+ * `finishedAt` (ISO UTC) boleh di masa lalu agar OEE tidak ikut menghitung
+ * jam setelah pulang. Gagal: 400 REASON_REQUIRED, 422 INVALID_TIME
+ * (details { earliest, latest }), 409 SESSION_CLOSED.
+ */
+export async function forceFinish(id, { reason, finishedAt }) {
+  return toSession(unwrap(await client.post(`/shift-sessions/${id}/force-finish`, { reason, finishedAt })))
+}

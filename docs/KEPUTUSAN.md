@@ -73,7 +73,7 @@ Repo ini mengikuti brief yang **diperbarui 8 Oktober 2026** (kontrak API, realti
 
 37. **Antrean Playground disimpan per sesi shift** (`andon.queue.<shiftSessionId>`). `join` dikirim setiap kali tersambung, dan antrean baru dikirim setelah ack `join`. Event yang ditolak (`ok: false`) disimpan di `rejected` sampai halaman membersihkannya.
 38. **`createQueue` menerima `newId` dan `now`** yang bisa diganti saat tes, sehingga `messageId` di tes bisa diprediksi.
-39. **Socket dihitung pemakainya** (`acquireSocket`/`releaseSocket` di `realtime/socket.js`). Koneksi baru diputus saat komponen terakhir yang memakainya ditutup. Akibatnya, meninggalkan `/contoh/antrean` memunculkan "Simulator terputus" di layar Andon, sama seperti menutup tab.
+39. **Socket dihitung pemakainya** (`acquireSocket`/`releaseSocket` di `realtime/socket.js`). Koneksi baru diputus saat komponen terakhir yang memakainya ditutup. Akibatnya, meninggalkan `/contoh/antrean` memunculkan "Playground terputus" di layar Andon, sama seperti menutup tab.
 40. **Layar Andon subscribe ulang saat menerima `connection` dengan `isConnected: true`**, karena work order atau sesi baru hanya ada di keadaan penuh. Ini asumsi dan sudah masuk daftar pertanyaan untuk BE.
 41. **`isStale` dan `simulatorOffline` di store `machineLive`.** Koneksi layar disimpan di store (`setScreenConnected`) agar kedua penanda ada di satu tempat bersama data mesin.
 42. **`useCrudList` memakai nilai filter string** (sama dengan query URL). Nilai `ALL` (`'all'`) berarti tanpa filter karena `USelect` tidak menerima string kosong; `useCrudList` tidak mengirimnya ke BE.
@@ -108,7 +108,7 @@ Repo ini mengikuti brief yang **diperbarui 8 Oktober 2026** (kontrak API, realti
 65. **Sesi berjalan disimpan sebagai snapshot** (`andon.session`: sesi + output, NG, totals, keadaan). Halaman langsung tampil dari snapshot walau BE tidak dapat dihubungi, lalu `GET /shift-sessions/:id` memastikan sesi masih terbuka, dan ack `join` mengisi angka terkini. Sesi terbuka di mesin Operator (misalnya dari tablet lain, atau setelah `MACHINE_BUSY`) bisa dilanjutkan dari layar pilih WO.
 66. **Ack `shoot` duplicate tidak memundurkan output** (`Math.max`), karena ack kiriman ulang membawa output saat pertama tersimpan, yang bisa lebih kecil dari angka yang sudah diterima lewat `join`.
 67. **Setelah `INVALID_TRANSITION`, Playground mengirim `join` lagi** untuk mengambil keadaan server terkini (misalnya keadaan diubah dari Postman atau tablet lain), bukan hanya kembali ke keadaan terkonfirmasi lama.
-68. **Change part** ditampilkan nonaktif dengan label "belum tersedia" sampai BE tim memutuskan event-nya.
+68. **Change part** ditampilkan nonaktif dengan label "belum tersedia" sampai BE tim memutuskan event-nya. *(Diganti #93: tombolnya dihapus.)*
 69. **Mock mengikuti BE P7**: Shoot terlambat diterima bila jatuh di segmen RUNNING, `LATE_EVENT` hanya untuk event `state`, `INVALID_TRANSITION` membawa `details`, ack `join` dan sesi membawa `ng` dan `totals`, input NG membalas `ngTotal` dan `details.maxQty`.
 
 ## P09 · Andon realtime (14 Des 2026)
@@ -129,6 +129,23 @@ Repo ini mengikuti brief yang **diperbarui 8 Oktober 2026** (kontrak API, realti
 80. **REST selalu relatif `/api/v1`** (menggantikan `VITE_API_URL`, KEPUTUSAN #26). Dev dan preview memakai proxy Vite (`apiProxy` yang sama untuk `server` dan `preview`, target `API_PROXY_TARGET`, bawaan `http://localhost:3000`); Vercel memakai rewrite `/api/:path*`. Alamat BE tidak tertanam di bundle, dan cookie refresh tetap pihak pertama.
 81. **`VITE_SOCKET_URL` kembali dipakai** khusus Socket.IO, karena rewrite Vercel tidak meneruskan WebSocket. Kosong = asal yang sama (proxy Vite `/socket.io`, `ws: true`).
 82. **Kata sandi akun contoh hanya ada saat `pnpm dev`** (`import.meta.env.DEV`), agar tidak tertanam di hasil build. Sisa temuan `password=` pada audit bundle berasal dari kode pustaka (SheetJS, axios) dan `v-model` form login, bukan rahasia.
+
+## P12 · Kelas produksi (25 Des 2026)
+
+83. **Ikon dan font ditanam di hasil build.** Bawaannya ikon diambil dari `api.iconify.design` dan font dari `fonts.bunny.net` saat aplikasi berjalan, sehingga hilang di jaringan pabrik tanpa internet. `icon.clientBundle.scan.globInclude` memindai `.vue`, `.js`, dan `.ts`, karena ikon menu dan status mesin ada di `src/config/*.js`.
+84. **Halaman `contoh/` dan `latihan/` tidak ikut build produksi** (`exclude` di `vite.config.ts`). Di `pnpm dev` tetap ada; menunya juga hanya muncul di sana. `route-map.d.ts` hanya ditulis saat dev.
+85. **Pemilih warna tema dihapus**, tersisa terang, gelap, dan ikut sistem. Hijau, kuning, dan merah punya arti di Andon; warna utama yang bisa diganti pengguna mengaburkannya.
+86. **Judul tab dari `meta.title`** tiap halaman (`App.vue`). Kesalahan render menampilkan layar "muat ulang", bukan halaman putih. Halaman yang tidak ada menampilkan 404 (`pages/[...path].vue`).
+87. **Tab lama setelah deploy dimuat ulang sekali** (`router/recovery.js`) bila berkas halaman tidak ditemukan lagi. Paling sering sekali per 30 detik agar tidak berputar saat server mati.
+88. **`io server disconnect` disambung ulang oleh FE** setelah `/auth/me` dibaca ulang. BE memutus socket saat akun dinonaktifkan, peran berubah, atau kata sandi diganti, dan Socket.IO tidak menyambung sendiri untuk alasan itu.
+89. **Ajukan/setujui banyak WO dikirim satu per satu**, bukan bersamaan dan bukan endpoint baru. Kegagalan satu WO tidak menghentikan yang lain; WO yang gagal tetap tercentang dan jumlahnya disebut di toast.
+90. **Akhiri paksa memakai `suggestedFinishAt` persis** bila jamnya tidak diubah. Input `datetime-local` membuang detik, sehingga nilainya bisa jatuh sebelum kejadian terakhir dan ditolak `INVALID_TIME`.
+91. **Warna metrik OEE terpisah dari warna keadaan** (`config/seriesColors.js`): satu metrik satu warna di semua halaman, lolos uji buta warna dan kontras di mode terang dan gelap.
+92. **Perubahan rasio ditulis dalam poin** ("turun 6,2 poin"), bukan persen, agar tidak terbaca sebagai perubahan relatif.
+93. **Tombol Change part dihapus** dari Playground (menggantikan #68). Tombol yang tidak pernah bisa ditekan membingungkan operator. Tambahkan kembali bila BE sudah punya event-nya.
+94. **SheetJS diunduh saat tombol Excel ditekan**, jadi `exportToXlsx` sekarang `async`.
+95. **Istilah layar**: "Playground terputus" (sebelumnya "Simulator terputus"), "Istirahat", dan "Dandori" dipakai di semua halaman. Nama event dan field tidak berubah.
+96. **Grafik Produktivitas dan Pareto tetap dua sumbu**, mengikuti silabus, walau dua grafik terpisah lebih mudah dibaca.
 
 ## Paket yang sengaja ditahan (pembaruan 25 Okt 2026)
 

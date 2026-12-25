@@ -8,12 +8,13 @@ import { MASTERDATA_CONFIG } from '../../../config/masterdata'
 import { useAuthStore } from '../../../stores/auth'
 import { useSelectedMachineStore } from '../../../stores/selectedMachine'
 
-definePage({ meta: { permission: 'masterdata:read' } })
+definePage({ meta: { title: 'Detail mesin', permission: 'masterdata:read' } })
 
 const route = useRoute()
 const auth = useAuthStore()
 const selection = useSelectedMachineStore()
 const config = MASTERDATA_CONFIG.machines
+const isDev = import.meta.env.DEV // halaman latihan tidak ikut ke hasil build
 const api = createMasterdataApi(config.resource, config.fields.map(field => field.key))
 const editor = useTemplateRef('editor')
 const machine = ref(null)
@@ -54,6 +55,7 @@ watch(() => route.params.id, async (id, _, onCleanup) => {
     <template #header>
       <UDashboardNavbar :title="machine ? `${machine.code} · ${machine.name}` : 'Detail mesin'">
         <template #leading>
+          <UDashboardSidebarCollapse />
           <UButton
             to="/masterdata/machines"
             icon="i-lucide-arrow-left"
@@ -76,6 +78,8 @@ watch(() => route.params.id, async (id, _, onCleanup) => {
       <UAlert
         v-if="error"
         color="error"
+        variant="subtle"
+        icon="i-lucide-circle-alert"
         title="Detail mesin gagal dimuat"
         :description="error.message"
       />
@@ -113,6 +117,7 @@ watch(() => route.params.id, async (id, _, onCleanup) => {
           </p>
         </UCard>
         <UButton
+          v-if="isDev"
           to="/latihan/counter"
           label="Buka latihan penghitung"
           variant="outline"

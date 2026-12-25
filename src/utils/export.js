@@ -1,5 +1,3 @@
-import { utils, writeFile } from 'xlsx'
-
 /**
  * Mengubah baris data menjadi baris lembar kerja sesuai urutan kolom.
  * columns: [{ key: 'name', label: 'Nama', format?: (value, row) => any, numFmt?: '0.0%' }]
@@ -22,7 +20,9 @@ export function toSheetRows(rows, columns) {
  * Rasio dari BE (pecahan 0–1) cukup diberi `numFmt: '0.0%'`: sel tetap
  * berisi 0.9812, Excel yang menampilkannya sebagai 98.1%.
  */
-export function exportToXlsx(rows, columns, filename) {
+export async function exportToXlsx(rows, columns, filename) {
+  // SheetJS besar (± 140 kB gzip): diunduh saat tombol ditekan, bukan saat laporan dibuka
+  const { utils, writeFile } = await import('xlsx')
   const sheet = utils.json_to_sheet(toSheetRows(rows, columns), {
     header: columns.map(column => column.label)
   })

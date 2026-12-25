@@ -17,10 +17,11 @@ import { useAuthStore } from '../../stores/auth'
 import { isOvernight, shiftDurationMinutes } from '../../utils/date'
 import { formatMinutes } from '../../utils/format'
 import { setFormErrors } from '../../utils/formErrors'
+import FilterToolbar from '../../components/FilterToolbar.vue'
 
 // Semua yang punya izin baca boleh membuka (diperiksa router/guards.js).
 // Tombol tulis diperiksa terpisah dengan auth.can('masterdata:write').
-definePage({ meta: { permission: 'masterdata:read' } })
+definePage({ meta: { title: 'Shift', permission: 'masterdata:read' } })
 
 const auth = useAuthStore()
 const toast = useToast()
@@ -183,26 +184,27 @@ async function onSubmit(event) {
             v-if="auth.can('masterdata:write')"
             icon="i-lucide-plus"
             label="Tambah shift"
+            aria-label="Tambah shift"
+            :ui="{ label: 'hidden sm:inline' }"
             @click="openCreate"
           />
         </template>
       </UDashboardNavbar>
 
-      <UDashboardToolbar>
-        <template #left>
-          <UInput
-            v-model="search"
-            icon="i-lucide-search"
-            placeholder="Cari nama shift…"
-            class="w-full sm:w-64"
-          />
-          <USelect
-            v-model="filters.active"
-            :items="statusOptions"
-            class="w-40"
-          />
-        </template>
-      </UDashboardToolbar>
+      <FilterToolbar>
+        <UInput
+          v-model="search"
+          icon="i-lucide-search"
+          placeholder="Cari nama shift…"
+          class="w-full sm:w-64"
+        />
+        <USelect
+          v-model="filters.active"
+          :items="statusOptions"
+          aria-label="Filter status"
+          class="min-w-0 flex-1 sm:w-40 sm:flex-none"
+        />
+      </FilterToolbar>
     </template>
 
     <template #body>
@@ -223,7 +225,7 @@ async function onSubmit(event) {
         :data="rows"
         :columns="columns"
         :loading="loading"
-        class="shrink-0"
+        class="hidden shrink-0 md:block"
       >
         <template #time-cell="{ row }">
           <span class="tabular-nums">{{ row.original.startTime }}–{{ row.original.endTime }}</span>
@@ -286,11 +288,60 @@ async function onSubmit(event) {
         </template>
       </UTable>
 
+      <!-- Ponsel: satu shift satu kartu -->
+      <div v-if="!error" class="flex flex-col gap-3 md:hidden">
+        <template v-if="loading && !rows.length">
+          <USkeleton v-for="n in 3" :key="n" class="h-24" />
+        </template>
+        <UEmpty
+          v-else-if="!rows.length"
+          icon="i-lucide-clock"
+          title="Tidak ada shift"
+          variant="naked"
+        />
+        <article v-for="shift in rows" :key="shift.id" class="flex flex-col gap-2 rounded-lg p-3 ring ring-default">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <p class="font-medium text-highlighted">
+                {{ shift.name }}
+              </p>
+              <p class="text-sm text-muted tabular-nums">
+                {{ shift.startTime }}–{{ shift.endTime }} WIB · {{ formatMinutes(shiftDurationMinutes(shift.startTime, shift.endTime)) }} · istirahat {{ formatMinutes(shift.breakMinutes) }}
+              </p>
+            </div>
+            <UButton
+              v-if="auth.can('masterdata:write')"
+              icon="i-lucide-pencil"
+              color="neutral"
+              variant="ghost"
+              :aria-label="`Ubah shift ${shift.name}`"
+              @click="openEdit(shift)"
+            />
+          </div>
+          <USwitch
+            v-if="auth.can('masterdata:write')"
+            :model-value="shift.isActive"
+            :label="shift.isActive ? 'Aktif' : 'Nonaktif'"
+            :loading="togglingId === shift.id"
+            :disabled="togglingId === shift.id"
+            @update:model-value="value => toggleActive(shift, value)"
+          />
+          <UBadge
+            v-else
+            :label="shift.isActive ? 'Aktif' : 'Nonaktif'"
+            :color="shift.isActive ? 'success' : 'neutral'"
+            variant="subtle"
+            class="self-start"
+          />
+        </article>
+      </div>
+
       <div v-if="!error" class="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-default pt-4">
         <p class="text-sm text-muted">
           Total {{ meta.total }} shift
         </p>
         <UPagination
+          v-if="meta.total > meta.limit"
           v-model:page="page"
           :total="meta.total"
           :items-per-page="meta.limit"

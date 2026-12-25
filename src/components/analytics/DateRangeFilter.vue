@@ -12,6 +12,7 @@
  */
 import { computed, ref, watch } from 'vue'
 import { parseDate } from '@internationalized/date'
+import { breakpointsTailwind, useBreakpoints } from '@vueuse/core'
 import { formatDateOnly, todayWib } from '../../utils/date'
 import { daysBetween, MAX_DAYS, PRESETS, presetRange } from '../../utils/reportFilter'
 
@@ -21,6 +22,8 @@ const model = defineModel({ type: Object, required: true })
 // rentang, klik pertama hanya mengisi `start`. Pilihan setengah jadi ini
 // disimpan di `draft` dan baru dikirim ke v-model setelah keduanya terisi.
 const draft = ref(null)
+// Dua bulan berdampingan tidak muat di ponsel
+const wide = useBreakpoints(breakpointsTailwind).greaterOrEqual('sm')
 const rangeError = ref('')
 
 watch(model, (value) => {
@@ -77,15 +80,15 @@ const label = computed(() => {
     />
 
     <template #content>
-      <div class="flex items-stretch sm:divide-x divide-default">
-        <div class="hidden flex-col justify-center sm:flex">
+      <div class="flex flex-col items-stretch divide-default sm:flex-row sm:divide-x">
+        <div class="flex flex-wrap justify-center p-2 sm:flex-col sm:p-0">
           <UButton
             v-for="preset in PRESETS"
             :key="preset.key"
             :label="preset.label"
             color="neutral"
             variant="ghost"
-            class="rounded-none px-4"
+            class="sm:rounded-none sm:px-4"
             :class="[isPresetActive(preset) ? 'bg-elevated' : 'hover:bg-elevated/50']"
             @click="selectPreset(preset)"
           />
@@ -94,7 +97,7 @@ const label = computed(() => {
         <div class="p-2">
           <UCalendar
             :model-value="draft"
-            :number-of-months="2"
+            :number-of-months="wide ? 2 : 1"
             range
             @update:model-value="onCalendarUpdate"
           />

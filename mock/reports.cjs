@@ -383,7 +383,8 @@ module.exports = function setupReports({ api, db, requirePermission, sendError }
   // OEE
   // -------------------------------------------------------------------------
 
-  api.get('/reports/oee', requirePermission('analytics:read'), report(({ res, filter, sessions }) => {
+  // Dipakai /reports/oee dan /dashboard, jadi angkanya pasti sama
+  function oeeReport(filter, sessions = sessionsFor(filter)) {
     const current = oeeOf(sessions)
     // Periode pembanding: rentang sama panjang tepat sebelum `from`
     const days = (Date.parse(filter.to) - Date.parse(filter.from)) / DAY_MS + 1
@@ -406,7 +407,7 @@ module.exports = function setupReports({ api, db, requirePermission, sendError }
       .sort((a, b) => a.oee - b.oee)
       .map((row, index) => ({ ...row, rank: index + 1 }))
 
-    sendReport(res, filter, {
+    return {
       summary: {
         ...current,
         oeeDelta: delta('oee'),
@@ -420,7 +421,11 @@ module.exports = function setupReports({ api, db, requirePermission, sendError }
       },
       series,
       machines
-    })
+    }
+  }
+
+  api.get('/reports/oee', requirePermission('analytics:read'), report(({ res, filter, sessions }) => {
+    sendReport(res, filter, oeeReport(filter, sessions))
   }))
 
   api.get('/reports/oee/sessions', requirePermission('analytics:read'), report(({ req, res, sessions }) => {
@@ -474,4 +479,6 @@ module.exports = function setupReports({ api, db, requirePermission, sendError }
       }
     })
   })
+
+  return { oeeReport }
 }

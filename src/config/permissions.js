@@ -35,7 +35,8 @@ export const ROLE_PERMISSIONS = {
     'workorder:approve',
     'workorder:read_all',
     'analytics:read',
-    'andon:read' // asumsi, sama seperti Supervisor
+    'andon:read', // asumsi, sama seperti Supervisor
+    'audit:read' // riwayat perubahan masterdata dan pengguna (P12)
   ],
   Display: [
     'andon:read'

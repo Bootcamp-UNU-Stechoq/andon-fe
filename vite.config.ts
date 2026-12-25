@@ -20,7 +20,7 @@ const apiProxy = {
 }
 
 // https://vitejs.dev/config/
-export default defineConfig({
+export default defineConfig(({ command }) => ({
   server: { proxy: apiProxy },
   preview: { proxy: apiProxy },
   build: {
@@ -54,11 +54,19 @@ export default defineConfig({
     // definePage() dari vue-router (lihat docs/KEPUTUSAN.md).
     vueDevTools({ componentInspector: false }),
     vueRouter({
-      dts: 'src/route-map.d.ts'
+      // Halaman contoh dan latihan hanya ada saat `pnpm dev`. route-map.d.ts
+      // ditulis saat dev saja agar isinya tidak bolak-balik berubah oleh build.
+      exclude: command === 'build' ? ['src/pages/contoh/**', 'src/pages/latihan/**'] : [],
+      dts: command === 'build' ? false : 'src/route-map.d.ts'
     }),
     vueLayouts(),
     vue(),
     ui({
+      // Ikon lucide yang dipakai ditanam ke hasil build. Tanpa ini ikon diambil
+      // dari api.iconify.design saat aplikasi berjalan, sehingga hilang di
+      // jaringan pabrik yang tidak punya akses internet.
+      // Berkas .js ikut dipindai karena ikon menu dan status mesin ada di src/config.
+      icon: { clientBundle: { scan: { globInclude: ['src/**/*.{vue,js,ts}'] }, sizeLimitKb: 0 } },
       ui: {
         colors: {
           primary: 'green',
@@ -67,4 +75,4 @@ export default defineConfig({
       }
     })
   ]
-})
+}))

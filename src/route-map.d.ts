@@ -38,6 +38,13 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
+    '/[...path]': RouteRecordInfo<
+      '/[...path]',
+      '/:path(.*)',
+      { path: ParamValue<true> },
+      { path: ParamValue<false> },
+      | never
+    >,
     '/analytics/': RouteRecordInfo<
       '/analytics/',
       '/analytics',
@@ -85,6 +92,20 @@ declare module 'vue-router/auto-routes' {
       '/andon/:code',
       { code: ParamValue<true> },
       { code: ParamValue<false> },
+      | never
+    >,
+    '/andon/semua': RouteRecordInfo<
+      '/andon/semua',
+      '/andon/semua',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
+    '/audit': RouteRecordInfo<
+      '/audit',
+      '/audit',
+      Record<never, never>,
+      Record<never, never>,
       | never
     >,
     '/contoh/antrean': RouteRecordInfo<
@@ -241,6 +262,14 @@ declare module 'vue-router/auto-routes' {
       pathParamNames:
         | never
     }
+    'src/pages/[...path].vue': {
+      routes:
+        | '/[...path]'
+      views:
+        | never
+      pathParamNames:
+        | 'path'
+    }
     'src/pages/analytics/index.vue': {
       routes:
         | '/analytics/'
@@ -296,6 +325,22 @@ declare module 'vue-router/auto-routes' {
         | never
       pathParamNames:
         | 'code'
+    }
+    'src/pages/andon/semua.vue': {
+      routes:
+        | '/andon/semua'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
+    'src/pages/audit.vue': {
+      routes:
+        | '/audit'
+      views:
+        | never
+      pathParamNames:
+        | never
     }
     'src/pages/contoh/antrean.vue': {
       routes:

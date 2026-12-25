@@ -9,27 +9,48 @@
 import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import * as workOrdersApi from '../../api/workOrders'
+import * as andonApi from '../../api/andon'
+import { useApprovalsStore } from '../../stores/approvals'
 import { useAuthStore } from '../../stores/auth'
 import { WO_HISTORY_ACTIONS, availableActions, getWoStatus } from '../../config/workOrder'
 import { formatDateOnly, formatWib } from '../../utils/date'
 import { formatNumber } from '../../utils/format'
+import ForceFinishModal from '../../components/ForceFinishModal.vue'
 import ReasonModal from '../../components/ReasonModal.vue'
 
-definePage({ meta: { permission: 'workorder:read' } })
+definePage({ meta: { title: 'Detail work order', permission: 'workorder:read' } })
 
 const route = useRoute()
 const auth = useAuthStore()
+const approvals = useApprovalsStore()
 const toast = useToast()
 
 const workOrder = ref(null)
 const loading = ref(false)
 const error = ref(null)
 
+// Baris papan mesin yang sedang mengerjakan WO ini: sumber output berjalan
+// dan sesi untuk tombol "Akhiri paksa". null = tidak berjalan atau tanpa izin.
+const running = ref(null)
+const finishOpen = ref(false)
+
+async function loadRunning() {
+  running.value = null
+  if (workOrder.value?.status !== 'IN_PROGRESS' || !auth.can('andon:read')) return
+  try {
+    const rows = await andonApi.overview()
+    running.value = rows.find(row => row.workOrder?.id === workOrder.value?.id) ?? null
+  } catch {
+    // Pelengkap saja: detail WO tetap tampil tanpa keadaan mesin
+  }
+}
+
 async function load(id) {
   loading.value = true
   error.value = null
   try {
     workOrder.value = await workOrdersApi.get(id)
+    await loadRunning()
   } catch (err) {
     workOrder.value = null
     error.value = err
@@ -85,6 +106,7 @@ async function runAction(action, reason) {
   try {
     const updated = await workOrdersApi.runAction(workOrder.value.id, action.key, action.needsReason ? reason : undefined)
     reasonOpen.value = false
+    approvals.refresh()
     toast.add({ title: `${updated.number}: ${getWoStatus(updated.status).label}`, color: 'success', icon: 'i-lucide-check' })
     // Respons aksi tidak membawa riwayat; muat ulang detail agar riwayat ikut bertambah
     await load(updated.id)
@@ -109,18 +131,6 @@ async function runAction(action, reason) {
             color="neutral"
             variant="ghost"
             aria-label="Kembali ke daftar work order"
-          />
-        </template>
-
-        <template #right>
-          <UButton
-            v-for="action in actions"
-            :key="action.key"
-            :label="action.label"
-            variant="soft"
-            :color="action.needsReason ? 'error' : 'primary'"
-            :disabled="busy"
-            @click="onAction(action)"
           />
         </template>
       </UDashboardNavbar>
@@ -153,7 +163,37 @@ async function runAction(action, reason) {
           <span v-if="workOrder.statusReason" class="text-muted">
             Alasan: {{ workOrder.statusReason }}
           </span>
+          <div v-if="actions.length || (running && auth.can('workorder:approve'))" class="flex w-full flex-wrap gap-2 sm:ms-auto sm:w-auto">
+            <UButton
+              v-if="running && auth.can('workorder:approve')"
+              label="Akhiri paksa shift"
+              icon="i-lucide-flag"
+              color="warning"
+              variant="soft"
+              :disabled="busy"
+              @click="finishOpen = true"
+            />
+            <UButton
+              v-for="action in actions"
+              :key="action.key"
+              :label="action.label"
+              variant="soft"
+              :color="action.needsReason ? 'error' : 'primary'"
+              :disabled="busy"
+              @click="onAction(action)"
+            />
+          </div>
         </div>
+
+        <UAlert
+          v-if="running"
+          color="info"
+          variant="subtle"
+          icon="i-lucide-activity"
+          :title="`Sedang dikerjakan di ${running.machine.code}: ${formatNumber(running.session.output)} dari ${formatNumber(workOrder.plannedQty)} pcs`"
+          :description="`${running.session.operatorName ?? 'Tanpa operator'} · mulai ${formatWib(running.session.startedAt, 'dd MMM HH:mm')} WIB${running.session.overdue ? ' · lewat jam shift' : ''}`"
+          :actions="[{ label: 'Buka Andon', to: `/andon/${running.machine.code}`, color: 'info', variant: 'outline' }]"
+        />
 
         <UCard>
           <dl class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -203,6 +243,8 @@ async function runAction(action, reason) {
       </template>
     </template>
   </UDashboardPanel>
+
+  <ForceFinishModal v-model:open="finishOpen" :row="running" @finished="load(workOrder.id)" />
 
   <ReasonModal
     v-model:open="reasonOpen"

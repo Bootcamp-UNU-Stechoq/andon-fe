@@ -3,7 +3,7 @@
  * Laporan produktivitas: actual dibanding rencana dan OK ratio per hari
  * atau per shift. Hanya shift yang sudah terkunci yang dihitung BE.
  *
- * Klik batang "Actual" membuka daftar shoot di balik batang itu.
+ * Klik batang "Aktual" membuka daftar shoot di balik batang itu.
  * Semua angka dan rasio dari BE (GET /reports/productivity); halaman ini
  * hanya memformat.
  */
@@ -16,7 +16,7 @@ import { formatDateOnly, formatWib } from '../../utils/date'
 import { formatNumber, formatPcs, formatPercent } from '../../utils/format'
 import { toParams } from '../../utils/reportFilter'
 
-definePage({ meta: { permission: 'analytics:read' } })
+definePage({ meta: { title: 'Produktivitas', permission: 'analytics:read' } })
 
 const { data, loading, error, load, reload } = useReport('productivity')
 const { filter, error: filterError } = useSharedFilter(load)
@@ -31,33 +31,33 @@ function periodLabel(row) {
   return row.shiftName ? `${date} · ${row.shiftName}` : date
 }
 
-const ACTUAL = 'Actual'
+const ACTUAL = 'Aktual'
 
 const chartOption = computed(() => ({
   tooltip: { trigger: 'axis' },
   legend: { top: 0 },
-  grid: { left: 56, right: 56, bottom: 32, top: 40 },
+  grid: { left: 56, right: 56, bottom: 32, top: 64 },
   xAxis: { type: 'category', data: series.value.map(periodLabel) },
   yAxis: [
     { type: 'value', name: 'pcs', axisLabel: { formatter: value => formatNumber(value) } },
-    { type: 'value', name: 'OK ratio', min: 0, max: 1, axisLabel: { formatter: value => formatPercent(value) }, splitLine: { show: false } }
+    { type: 'value', name: 'OK ratio', min: 0, max: 1, axisLabel: { formatter: value => `${formatNumber(value * 100)}%` }, splitLine: { show: false } }
   ],
   series: [
-    { name: ACTUAL, type: 'bar', data: series.value.map(row => row.actual), tooltip: { valueFormatter: value => formatPcs(value) } },
-    { name: 'Rencana', type: 'bar', data: series.value.map(row => row.plan), tooltip: { valueFormatter: value => formatPcs(value) } },
+    { name: ACTUAL, type: 'bar', barMaxWidth: 32, itemStyle: { borderRadius: [4, 4, 0, 0] }, data: series.value.map(row => row.actual), tooltip: { valueFormatter: value => formatPcs(value) } },
+    { name: 'Rencana', type: 'bar', barMaxWidth: 32, itemStyle: { borderRadius: [4, 4, 0, 0], color: '#a1a1aa' }, data: series.value.map(row => row.plan), tooltip: { valueFormatter: value => formatPcs(value) } },
     // okRatio null (tidak ada output) → garis terputus, bukan 0%
     { name: 'OK ratio', type: 'line', yAxisIndex: 1, data: series.value.map(row => row.okRatio), tooltip: { valueFormatter: value => formatPercent(value) } }
   ]
 }))
 
 // ---------------------------------------------------------------------------
-// Drill-down: shoot di balik satu batang Actual
+// Drill-down: shoot di balik satu batang Aktual
 // ---------------------------------------------------------------------------
 
 const drill = ref({ open: false, title: '', fetch: null })
 
 function onChartClick(params) {
-  // Hanya batang Actual yang punya rincian shoot
+  // Hanya batang Aktual yang punya rincian shoot
   if (params.seriesName !== ACTUAL) return
   const row = series.value[params.dataIndex]
   if (!row) return
@@ -93,7 +93,7 @@ function onExportXlsx() {
     { key: 'productionDate', label: 'Tanggal' },
     ...(filter.value.groupBy === 'shift' ? [{ key: 'shiftName', label: 'Shift' }] : []),
     { key: 'plan', label: 'Rencana (pcs)' },
-    { key: 'actual', label: 'Actual (pcs)' },
+    { key: 'actual', label: 'Aktual (pcs)' },
     { key: 'ng', label: 'NG (pcs)' },
     { key: 'okRatio', label: 'OK ratio', numFmt: '0.0%' }
   ], exportName('produktivitas', filter.value))
@@ -116,6 +116,8 @@ function onExportXlsx() {
     <template #actions>
       <UButton
         label="PNG"
+        aria-label="Unduh grafik PNG"
+        :ui="{ label: 'hidden sm:inline' }"
         icon="i-lucide-image-down"
         color="neutral"
         variant="outline"
@@ -124,6 +126,8 @@ function onExportXlsx() {
       />
       <UButton
         label="Excel"
+        aria-label="Unduh Excel"
+        :ui="{ label: 'hidden sm:inline' }"
         icon="i-lucide-file-spreadsheet"
         color="neutral"
         variant="outline"
@@ -132,9 +136,10 @@ function onExportXlsx() {
       />
     </template>
 
-    <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div class="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
       <KpiCard
-        label="Actual"
+        label="Aktual"
+        target-label="rencana"
         :value="summary.totalActual"
         :target="summary.totalPlan"
         unit="pcs"
@@ -160,7 +165,7 @@ function onExportXlsx() {
       />
     </div>
 
-    <UPageCard title="Actual, rencana, dan OK ratio" description="Klik batang Actual untuk melihat shoot-nya" variant="subtle">
+    <UPageCard title="Aktual, rencana, dan OK ratio" description="Klik batang Aktual untuk melihat shoot-nya" variant="subtle">
       <ChartBase
         ref="chart"
         :option="chartOption"

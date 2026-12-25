@@ -23,7 +23,7 @@ function renderItem(params, api) {
   const [x1] = api.coord([api.value(2), row])
   const h = api.size([0, 1])[1] * 0.6 // 60% tinggi baris, agar ada jarak antarbaris
   // Lebar minimal 1 px, agar segmen sangat pendek tetap terlihat
-  return { type: 'rect', shape: { x: x0, y: y - h / 2, width: Math.max(x1 - x0, 1), height: h }, style: api.style() }
+  return { type: 'rect', shape: { x: x0, y: y - h / 2, width: Math.max(x1 - x0, 1), height: h, r: 3 }, style: { fill: ACTIVITY[api.value(3)]?.color } }
 }
 
 export function usePlanningOption(planning) {
@@ -36,25 +36,24 @@ export function usePlanningOption(planning) {
       formatter: p => `${ROW_LABEL[p.value[0]]}<br>${ACTIVITY[p.value[3]]?.label ?? p.value[3]}: `
         + `${formatJamWib(p.value[1])}–${formatJamWib(p.value[2])} WIB`
     },
-    grid: { left: 120, right: 24, top: 24, bottom: 32 },
+    grid: { left: 130, right: 24, top: 24, bottom: 32 },
     // Sumbu waktu ECharts memakai zona perangkat; label diformat ulang ke WIB
     // agar TV yang disetel ke zona lain tetap menampilkan jam pabrik
-    xAxis: { type: 'time', axisLabel: { formatter: v => formatJamWib(v) } },
-    yAxis: { type: 'category', data: ROW_LABEL, inverse: true }, // bulanan di atas
+    xAxis: { type: 'time', axisLabel: { fontSize: 14, hideOverlap: true, formatter: v => formatJamWib(v) } },
+    yAxis: { type: 'category', data: ROW_LABEL, inverse: true, axisLabel: { fontSize: 14 } }, // bulanan di atas
     series: [{
       type: 'custom',
       renderItem,
-      encode: { x: [1, 2], y: 0 },
+      encode: { x: [1, 2], y: 0, tooltip: [] },
       data: (planning.value?.segments ?? []).map(s => ({
         // Segmen realisasi yang masih berjalan tidak punya end: digambar
         // sampai sekarang. Option dihitung ulang setiap planning berubah dari
         // server, jadi segmen berjalan memanjang per perubahan, bukan per detik.
-        value: [ROWS.indexOf(s.row), Date.parse(s.start), Date.parse(s.end ?? new Date().toISOString()), s.kind],
-        itemStyle: { color: ACTIVITY[s.kind]?.color }
+        value: [ROWS.indexOf(s.row), Date.parse(s.start), Date.parse(s.end ?? new Date().toISOString()), s.kind]
       })),
       // Teiji: akhir jam kerja normal. Produksi di kanannya adalah lembur.
       markLine: planning.value?.teiji
-        ? { symbol: 'none', label: { formatter: 'Teiji' }, lineStyle: { type: 'dashed' }, data: [{ xAxis: Date.parse(planning.value.teiji) }] }
+        ? { symbol: 'none', label: { fontSize: 14, formatter: 'Teiji' }, lineStyle: { type: 'dashed' }, data: [{ xAxis: Date.parse(planning.value.teiji) }] }
         : undefined
     }]
   }))

@@ -38,7 +38,7 @@ export const MACHINE_STATUS = {
     iconClass: 'text-warning'
   },
   SETUP: {
-    label: 'Setup',
+    label: 'Dandori',
     color: 'info',
     icon: 'i-lucide-wrench',
     panelClass: 'bg-info/10 ring-info/50',

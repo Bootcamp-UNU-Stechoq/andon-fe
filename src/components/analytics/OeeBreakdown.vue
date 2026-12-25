@@ -68,17 +68,17 @@ const components = computed(() => {
   if (!c) return []
   return [
     { label: 'Durasi shift', value: formatDuration(c.shiftSec) },
-    { label: 'Break terjadwal', value: formatDuration(c.scheduledBreakSec) },
-    { label: 'Waktu tersedia', value: formatDuration(c.availableSec), hint: 'shift − break terjadwal' },
-    { label: 'Break aktual', value: formatDuration(c.actualBreakSec) },
+    { label: 'Istirahat terjadwal', value: formatDuration(c.scheduledBreakSec) },
+    { label: 'Waktu tersedia', value: formatDuration(c.availableSec), hint: 'shift − istirahat terjadwal' },
+    { label: 'Istirahat aktual', value: formatDuration(c.actualBreakSec) },
     { label: 'Abnormality', value: formatDuration(c.abnormalitySec) },
-    { label: 'Setup (dandori)', value: formatDuration(c.setupSec) },
+    { label: 'Dandori', value: formatDuration(c.setupSec) },
     { label: 'Downtime', value: formatDuration(c.downtimeSec) },
     { label: 'Waktu operasi', value: formatDuration(c.operatingSec), hint: 'Availability = operasi ÷ tersedia' },
     { label: 'CT rencana', value: `${formatNumber(c.plannedCtSec, { digits: 1 })} detik` },
     { label: 'Rencana', value: formatPcs(c.planQty) },
-    { label: 'Actual', value: formatPcs(c.actual), hint: 'Performance = actual × CT ÷ operasi' },
-    { label: 'NG', value: formatPcs(c.ng), hint: 'Quality = (actual − NG) ÷ actual' }
+    { label: 'Aktual', value: formatPcs(c.actual), hint: 'Performance = aktual × CT ÷ operasi' },
+    { label: 'NG', value: formatPcs(c.ng), hint: 'Quality = (aktual − NG) ÷ aktual' }
   ]
 })
 

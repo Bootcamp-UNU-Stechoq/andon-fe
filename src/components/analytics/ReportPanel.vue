@@ -18,6 +18,8 @@
  *     …isi laporan…
  *   </ReportPanel>
  */
+import FilterToolbar from '../FilterToolbar.vue'
+
 defineProps({
   id: { type: String, required: true },
   title: { type: String, required: true },
@@ -48,9 +50,9 @@ const filter = defineModel('filter', { type: Object, required: true })
         </template>
       </UDashboardNavbar>
 
-      <UDashboardToolbar class="py-2">
+      <FilterToolbar>
         <ReportFilterBar v-model="filter" :error="filterError" :group-by="groupBy" />
-      </UDashboardToolbar>
+      </FilterToolbar>
     </template>
 
     <template #body>
@@ -65,7 +67,7 @@ const filter = defineModel('filter', { type: Object, required: true })
       />
 
       <div v-else-if="!hasData && !filterError" class="flex flex-col gap-4" aria-busy="true">
-        <div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        <div class="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
           <USkeleton v-for="n in 4" :key="n" class="h-24" />
         </div>
         <USkeleton class="h-80" />

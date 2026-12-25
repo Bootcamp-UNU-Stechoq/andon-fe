@@ -61,10 +61,13 @@ Variabel lingkungan ditulis sebelum perintah, misalnya `MOCK_TOKEN_TTL=60 pnpm m
 | `MOCK_DELAY` | `300` | Jeda buatan setiap permintaan REST (milidetik), agar keadaan memuat terlihat |
 | `MOCK_PORT` | `3000` | Port lain bila port 3000 sedang dipakai BE lokal (jalankan aplikasi dengan `API_PROXY_TARGET=http://localhost:<port> pnpm dev`) |
 
-## Halaman contoh
+## Halaman
+
+Halaman `/contoh/*` dan `/latihan/*` hanya ada saat `pnpm dev`, tidak ikut `pnpm build`.
 
 | URL | Pola | Izin | Pertemuan |
 | --- | --- | --- | --- |
+| `/` | Beranda sesuai izin. Supervisor dan Admin: produksi hari ini, hal yang perlu tindakan (mesin berhenti, shift lupa ditutup, WO menunggu), keadaan mesin, OEE 7 hari. Operator: shift berjalan dan WO siap | login | P12 |
 | `/login` | UForm + Zod, error dari API, kembali ke `?redirect=` | publik | P05 |
 | `/masterdata/{machines,items,abnormalities,production-setups,defects,roles}` | Daftar, cari, filter status, serta tambah, ubah, dan nonaktifkan untuk Admin | `masterdata:read` | P05 |
 | `/masterdata/users` | Daftar dan kelola pengguna, NIK, peran, dan penugasan mesin | `user:read` | P05 |
@@ -73,10 +76,12 @@ Variabel lingkungan ditulis sebelum perintah, misalnya `MOCK_TOKEN_TTL=60 pnpm m
 | `/latihan/counter` | Penghitung latihan dengan judul dari mesin yang dipilih di detail | `masterdata:read` | P03 |
 | `/contoh/antrean` | Start shift (REST), Shoot dan abnormality lewat Socket.IO dengan antrean `localStorage` | `production:operate` | P06–P07 |
 | `/plans/upload` | Unggah rencana bulanan dua langkah: pratinjau per baris, simpan terkunci bila ada baris bermasalah | `workorder:write` | P06 |
-| `/work-orders` | Daftar WO, tambah draft manual, badge status, aksi sesuai status dan izin, `ReasonModal` untuk tolak/batal, bentuk WO dari rencana | `workorder:read` | P06 |
-| `/work-orders/1` | Detail WO dan riwayat status | `workorder:read` | P06 |
+| `/work-orders` | Daftar WO, tambah draft manual, badge status, aksi sesuai status dan izin, `ReasonModal` untuk tolak/batal, bentuk WO dari rencana, ajukan/setujui banyak WO sekaligus (P12) | `workorder:read` | P06 |
+| `/work-orders/1` | Detail WO, riwayat status, dan akhiri paksa shift (P12) | `workorder:read` | P06 |
 | `/playground` | Operator Playground di layout kiosk: pilih WO atau lanjutkan shift terbuka, start shift, Shoot dan auto-shoot lewat antrean, abnormality/break/dandori (`ReasonPicker`), input NG (`NgModal`), panel ringkasan, finish shift terkunci selama antrean belum kosong; `?debug=1` menampilkan panel debug | `production:operate` | P06–P07 |
-| `/andon/MC-01` | Layar Andon di layout kiosk: identitas produk, CT aktual vs rencana, output, status + abnormality, grafik Planning, tabel KPI per jam, total downtime, banner "Data tidak mutakhir"/"Simulator terputus", peringatan lini 30 detik; keadaan penuh lalu perubahan lewat `/andon`; `?debug=1` menampilkan latensi | `andon:read` | P09 |
+| `/andon/MC-01` | Layar Andon di layout kiosk: identitas produk, CT aktual vs rencana, output, status + abnormality, grafik Planning, tabel KPI per jam, total downtime, banner "Data tidak mutakhir"/"Playground terputus", peringatan lini 30 detik; keadaan penuh lalu perubahan lewat `/andon`; `?debug=1` menampilkan latensi | `andon:read` | P09 |
+| `/andon`, `/andon/semua` | Papan seluruh mesin yang bergerak seketika; `/andon/semua` untuk TV di layout kiosk | `andon:read` | P12 |
+| `/audit` | Riwayat perubahan masterdata dan pengguna: siapa, kapan, nilai lama dan baru | `audit:read` | P12 |
 | `/latihan/grafik` | Pemanasan ECharts P09: bar chart reaktif, mode gelap, contoh grafik Planning | login | P09 |
 | `/contoh/grafik` | Galeri `ChartBase`: produktivitas, Pareto, downtime, Planning | login | P09–P10 |
 | `/analytics` | Pintu masuk empat laporan analitik | `analytics:read` | P10 |
@@ -118,13 +123,14 @@ src/
   api/                pemanggilan REST + penyesuaian bentuk data dari BE
     client.js         satu instance Axios: baseURL /api/v1, token, 401 → login, unwrap amplop
     errors.js         ApiError, normalizeError (REST), fromAck (ack socket)
-    auth.js           login, me
+    auth.js           login, me, ganti kata sandi
     shifts.js         endpoint shift: ACUAN untuk 7 masterdata lainnya
-    shiftSessions.js  start shift, finish shift, lapor NG
+    shiftSessions.js  start shift, finish shift, lapor NG, akhiri paksa
     workOrders.js     work order + aksi status; toWorkOrder meratakan bentuk BE
     monthlyPlans.js   pratinjau dan simpan rencana bulanan (FormData)
     reports.js        laporan Analytics
     lookups.js        pilihan dropdown
+    dashboard.js, andon.js, audit.js   ringkasan Beranda, papan mesin, riwayat perubahan (P12)
   realtime/
     socket.js         satu koneksi Socket.IO per namespace, token di handshake
   assets/css/         CSS global (Tailwind CSS v4 + Nuxt UI)
@@ -132,11 +138,15 @@ src/
     ChartBase.vue     pembungkus grafik ECharts, ikut mode terang/gelap
     KpiCard.vue       kartu angka KPI dengan target dan arah perubahan
     KioskClock.vue    jam WIB di bilah layout kiosk
-    andon/            LiveBanner (banner koneksi) dan HourlyTable (KPI per jam) layar Andon
+    andon/            LiveBanner, HourlyTable, serta OverviewBoard dan MachineCard (papan seluruh mesin)
+    home/             SupervisorHome dan OperatorHome (Beranda)
+    ForceFinishModal.vue  akhiri paksa shift: waktu selesai dan alasan
+    ChangePasswordModal.vue, PasswordInput.vue   ganti kata sandi; input dengan tombol lihat
+    FilterToolbar.vue bilah filter daftar yang rapi di ponsel
     StatusBadge.vue   keadaan mesin: warna + ikon + teks, durasi berjalan dan "Menunggu server" (P07)
     DateRangeFilter.vue  pemilih rentang tanggal dengan preset, maksimal 92 hari
     ConnectionBadge.vue  penanda koneksi socket dan jumlah antrean
-    UserMenu.vue      menu pengguna (tema, keluar)
+    UserMenu.vue      menu pengguna (terang/gelap, ganti kata sandi, keluar)
     ReasonModal.vue   modal alasan wajib (tolak dan batalkan WO)
     ReasonPicker.vue  pemilih jenis abnormality/dandori layar penuh (Playground)
     NgModal.vue       input NG lewat REST; pesan 422 tampil apa adanya
@@ -145,6 +155,9 @@ src/
     useEventQueue.js  antrean event Playground yang belum di-ack
     useSocket.js      status koneksi satu namespace, hook saat tersambung
     useSharedFilter.js  filter Analytics di Pinia + URL
+    usePlantOverview.js  langganan papan seluruh mesin selama halaman dibuka
+    useLineAlerts.js  toast abnormality baru di semua halaman ber-sidebar
+    useScreenAwake.js layar tablet dan TV tidak padam
     usePlanningOption.js  opsi ECharts grafik Planning (segmen per baris, garis teiji)
   config/
     menu.js           menu sidebar dan izin yang dibutuhkan
@@ -152,6 +165,8 @@ src/
     machineStatus.js  keadaan mesin → label, warna, ikon
     machineActions.js matriks tombol Playground per keadaan mesin (isEnabled)
     activityColors.js warna dan label jenis segmen Planning (produksi, dandori, break, idle, abnormality)
+    seriesColors.js   warna metrik OEE, sama di semua grafik
+    audit.js          label entitas dan field riwayat perubahan
     workOrder.js      status WO, aksi yang sah per status dan izin (availableActions)
   layouts/
     default.vue       sidebar + konten; menu difilter per izin
@@ -160,8 +175,9 @@ src/
   pages/              setiap berkas menjadi satu rute (lihat tabel di atas)
   router/
     guards.js         cek login dan izin sebelum pindah halaman
+    recovery.js       memuat ulang tab lama setelah deploy
     flattenRoutes.js  agar setiap halaman memakai tepat satu layout
-  stores/             state global Pinia: auth, machineLive (layar Andon), sharedFilter;
+  stores/             state global Pinia: auth, machineLive (layar Andon), plantOverview, approvals, sharedFilter;
                       andonLive.js berisi applyChange dan latencyMs (fungsi murni, dites)
   utils/
     date.js           UTC → WIB, shift lintas tengah malam, tanggal produksi
@@ -170,7 +186,7 @@ src/
     andonView.js      warna CT dan baris tabel KPI per jam layar Andon
     formErrors.js     ApiError → error field UForm
     export.js         ekspor tabel ke xlsx
-  App.vue             komponen akar
+  App.vue             komponen akar: judul tab, banner offline, layar kesalahan
   main.ts             titik masuk: Pinia, pemulihan sesi, router, Nuxt UI
 mock/
   db.json             data awal API tiruan
@@ -179,6 +195,7 @@ mock/
   monthlyPlans.cjs    membaca dan memvalidasi berkas rencana bulanan (.xlsx)
   andon.cjs           namespace /andon: andon:subscribe (keadaan penuh), andon:change, alert:line; bentuk sama dengan BE P9
   reports.cjs         laporan /reports/* P10 (produktivitas, defect, downtime, OEE + drill-down), data acak stabil
+  p12.cjs             Beranda, papan mesin, audit, akhiri paksa, ganti kata sandi
 tests/                tes unit Vitest untuk utils, error, antrean, dan store
 docs/
   KONVENSI.md         penamaan, struktur, commit, merge request
@@ -188,6 +205,7 @@ docs/
   CATATAN-P07.md      untuk pemateri: kode PDF P07 → kode di starter ini
   CATATAN-P09.md      untuk pemateri: kode PDF P09 → kode di starter ini
   CATATAN-P10.md      untuk pemateri: kode PDF P10 → kode di starter ini
+  CATATAN-P12.md      ringkasan penyempurnaan kelas produksi dan kasus uji manual
   DEPLOY-P11.md       deploy ke Vercel, lembar smoke test, triase, rollback, tag v1.0.0, templat demo P12
   contoh/             berkas rencana bulanan contoh (bersih dan bermasalah), salinan dari repo BE
   referensi-template/ komponen template asli sebagai bahan acuan

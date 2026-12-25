@@ -1,22 +1,22 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import type { DropdownMenuItem } from '@nuxt/ui'
 import { useColorMode } from '@vueuse/core'
 import { useAuthStore } from '../stores/auth'
+import ChangePasswordModal from './ChangePasswordModal.vue'
 
 defineProps<{
   collapsed?: boolean
 }>()
 
-const colorMode = useColorMode()
-const appConfig = useAppConfig()
+// emitAuto: 'auto' tetap terbaca sebagai pilihan "Ikuti perangkat", bukan hasilnya
+const colorMode = useColorMode({ emitAuto: true })
 const auth = useAuthStore()
 const router = useRouter()
 const toast = useToast()
 
-const colors = ['red', 'orange', 'amber', 'yellow', 'lime', 'green', 'emerald', 'teal', 'cyan', 'sky', 'blue', 'indigo', 'violet', 'purple', 'fuchsia', 'pink', 'rose']
-const neutrals = ['slate', 'gray', 'zinc', 'neutral', 'stone', 'taupe', 'mauve', 'mist', 'olive']
+const passwordOpen = ref(false)
 
 const user = computed(() => ({
   name: auth.user?.name ?? 'Tamu',
@@ -36,82 +36,34 @@ async function onLogout() {
   }
 }
 
+const MODES = [
+  { value: 'light', label: 'Terang', icon: 'i-lucide-sun' },
+  { value: 'dark', label: 'Gelap', icon: 'i-lucide-moon' },
+  { value: 'auto', label: 'Ikuti perangkat', icon: 'i-lucide-monitor-smartphone' }
+] as const
+
 const items = computed<DropdownMenuItem[][]>(() => ([[{
   type: 'label',
   label: user.value.name,
-  description: auth.role ?? '',
+  description: [auth.role, auth.user?.nik].filter(Boolean).join(' · '),
   avatar: user.value.avatar
 }], [{
-  label: 'Tema',
-  icon: 'i-lucide-palette',
-  children: [{
-    label: 'Warna utama',
-    slot: 'chip',
-    chip: appConfig.ui.colors.primary,
-    content: {
-      align: 'center',
-      collisionPadding: 16
-    },
-    children: colors.map(color => ({
-      label: color,
-      chip: color,
-      slot: 'chip',
-      checked: appConfig.ui.colors.primary === color,
-      type: 'checkbox',
-      onSelect: (e) => {
-        e.preventDefault()
-
-        appConfig.ui.colors.primary = color
-      }
-    }))
-  }, {
-    label: 'Warna netral',
-    slot: 'chip',
-    chip: appConfig.ui.colors.neutral === 'neutral' ? 'old-neutral' : appConfig.ui.colors.neutral,
-    content: {
-      align: 'end',
-      collisionPadding: 16
-    },
-    children: neutrals.map(color => ({
-      label: color,
-      chip: color === 'neutral' ? 'old-neutral' : color,
-      slot: 'chip',
-      type: 'checkbox',
-      checked: appConfig.ui.colors.neutral === color,
-      onSelect: (e) => {
-        e.preventDefault()
-
-        appConfig.ui.colors.neutral = color
-      }
-    }))
-  }]
-}, {
   label: 'Tampilan',
   icon: 'i-lucide-sun-moon',
-  children: [{
-    label: 'Terang',
-    icon: 'i-lucide-sun',
-    type: 'checkbox',
-    checked: colorMode.value === 'light',
+  children: MODES.map(mode => ({
+    label: mode.label,
+    icon: mode.icon,
+    type: 'checkbox' as const,
+    checked: colorMode.value === mode.value,
     onSelect(e: Event) {
       e.preventDefault()
-
-      colorMode.value = 'light'
+      colorMode.value = mode.value
     }
-  }, {
-    label: 'Gelap',
-    icon: 'i-lucide-moon',
-    type: 'checkbox',
-    checked: colorMode.value === 'dark',
-    onUpdateChecked(checked: boolean) {
-      if (checked) {
-        colorMode.value = 'dark'
-      }
-    },
-    onSelect(e: Event) {
-      e.preventDefault()
-    }
-  }]
+  }))
+}, {
+  label: 'Ganti kata sandi',
+  icon: 'i-lucide-key-round',
+  onSelect: () => { passwordOpen.value = true }
 }], [{
   label: 'Keluar',
   icon: 'i-lucide-log-out',
@@ -123,7 +75,7 @@ const items = computed<DropdownMenuItem[][]>(() => ([[{
   <UDropdownMenu
     :items="items"
     :content="{ align: 'center', collisionPadding: 12 }"
-    :ui="{ content: collapsed ? 'w-48' : 'w-(--reka-dropdown-menu-trigger-width)' }"
+    :ui="{ content: collapsed ? 'w-56' : 'w-(--reka-dropdown-menu-trigger-width)' }"
   >
     <UButton
       v-bind="{
@@ -131,6 +83,7 @@ const items = computed<DropdownMenuItem[][]>(() => ([[{
         label: collapsed ? undefined : user?.name,
         trailingIcon: collapsed ? undefined : 'i-lucide-chevrons-up-down'
       }"
+      :aria-label="`Menu akun ${user.name}`"
       color="neutral"
       variant="ghost"
       block
@@ -140,17 +93,7 @@ const items = computed<DropdownMenuItem[][]>(() => ([[{
         trailingIcon: 'text-dimmed'
       }"
     />
-
-    <template #chip-leading="{ item }">
-      <div class="inline-flex items-center justify-center shrink-0 size-5">
-        <span
-          class="rounded-full ring ring-bg bg-(--chip-light) dark:bg-(--chip-dark) size-2"
-          :style="{
-            '--chip-light': `var(--color-${(item as any).chip}-500)`,
-            '--chip-dark': `var(--color-${(item as any).chip}-400)`
-          }"
-        />
-      </div>
-    </template>
   </UDropdownMenu>
+
+  <ChangePasswordModal v-model:open="passwordOpen" />
 </template>

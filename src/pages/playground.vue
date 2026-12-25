@@ -29,13 +29,16 @@ import * as shiftSessionsApi from '../api/shiftSessions'
 import * as workOrdersApi from '../api/workOrders'
 import { listOptions } from '../api/lookups'
 import { queueKey, useEventQueue } from '../composables/useEventQueue'
+import { useScreenAwake } from '../composables/useScreenAwake'
 import { isEnabled, projectState } from '../config/machineActions'
 import { addDuration, shiftSummary } from '../utils/shiftSummary'
+import { formatDateOnly } from '../utils/date'
 import { formatDuration, formatNumber } from '../utils/format'
 
-definePage({ meta: { layout: 'kiosk', permission: 'production:operate' } })
+definePage({ meta: { title: 'Operator Playground', layout: 'kiosk', permission: 'production:operate' } })
 
 const toast = useToast()
+useScreenAwake() // tablet tidak terkunci di tengah shift
 const route = useRoute()
 
 // Sesi berjalan disimpan di tablet agar muat ulang (bahkan saat BE tidak bisa
@@ -181,11 +184,6 @@ const loadError = ref(null)
 const selectedWoId = ref(null)
 const starting = ref(false)
 
-const woOptions = computed(() => workOrders.value.map(wo => ({
-  label: `${wo.number} · ${wo.machineCode} · ${wo.partNumber} · ${formatNumber(wo.plannedQty)} pcs`,
-  value: wo.id
-})))
-
 const activeWo = computed(() => session.value?.workOrder ?? null)
 
 // Bilah progres memakai pcs langsung (max = rencana), tanpa menghitung persen
@@ -264,6 +262,8 @@ function closedElsewhere(error) {
 function shoot() {
   if (!isEnabled('shoot', shown.value.state)) return
   push('shoot')
+  // Getaran singkat: operator bersarung tangan tahu tekanannya terbaca tanpa melihat layar
+  navigator.vibrate?.(30)
 }
 
 function changeState(event, extra = {}) {
@@ -335,8 +335,8 @@ const summary = computed(() => shiftSummary({
 }))
 
 const summaryCards = computed(() => [
-  { label: 'Actual', value: formatNumber(summary.value.output), unit: 'pcs' },
-  { label: 'Good', value: formatNumber(summary.value.good), unit: 'pcs' },
+  { label: 'Aktual', value: formatNumber(summary.value.output), unit: 'pcs' },
+  { label: 'OK', value: formatNumber(summary.value.good), unit: 'pcs' },
   { label: 'NG', value: formatNumber(summary.value.ng), unit: 'pcs' },
   {
     label: 'CT rata-rata',
@@ -345,7 +345,7 @@ const summaryCards = computed(() => [
   },
   { label: 'Waktu kerja', value: formatDuration(summary.value.workSec) },
   { label: 'Downtime', value: formatDuration(summary.value.downtimeSec), hint: 'abnormality + dandori' },
-  { label: 'Break', value: formatDuration(summary.value.breakSec), hint: 'terjadwal, bukan downtime' }
+  { label: 'Istirahat', value: formatDuration(summary.value.breakSec), hint: 'bukan downtime' }
 ])
 
 // ---------------------------------------------------------------------------
@@ -454,20 +454,24 @@ onUnmounted(() => {
         v-for="row in openSessions"
         :key="row.id"
         size="xl"
-        color="warning"
-        variant="soft"
+        color="neutral"
+        variant="outline"
         icon="i-lucide-rotate-ccw"
         block
-        class="min-h-16 text-lg"
-        :label="`Lanjutkan ${row.workOrder?.number ?? `sesi #${row.id}`} · ${row.workOrder?.machineCode ?? ''} · output ${formatNumber(row.output)}`"
+        class="min-h-20 justify-start bg-warning/10 text-left ring-warning/50 hover:bg-warning/20"
         @click="resumeSession(row)"
-      />
+      >
+        <span class="flex min-w-0 flex-col">
+          <span class="text-lg font-semibold">Lanjutkan {{ row.workOrder?.machineCode ?? `sesi #${row.id}` }}</span>
+          <span class="text-base font-normal text-muted wrap-break-word">{{ row.workOrder?.number }} · output {{ formatNumber(row.output) }} dari {{ formatNumber(row.workOrder?.plannedQty) }} pcs</span>
+        </span>
+      </UButton>
       <USeparator class="my-2" />
     </template>
 
-    <h1 class="text-3xl font-semibold text-highlighted">
+    <h2 class="text-2xl font-semibold text-highlighted sm:text-3xl">
       Pilih work order
-    </h1>
+    </h2>
 
     <UAlert
       v-if="loadError"
@@ -479,16 +483,38 @@ onUnmounted(() => {
       :actions="[{ label: 'Coba lagi', size: 'xl', color: 'error', variant: 'outline', onClick: loadWorkOrders }]"
     />
 
-    <USelectMenu
-      v-model="selectedWoId"
-      :items="woOptions"
-      value-key="value"
-      size="xl"
-      :loading="loadingWorkOrders"
-      placeholder="Work order disetujui"
-      class="w-full"
-      :ui="{ base: 'min-h-16 text-lg', item: 'min-h-14 text-lg' }"
-    />
+    <!-- Tombol besar, bukan dropdown: dipakai di tablet, kadang dengan sarung tangan -->
+    <div v-if="loadingWorkOrders && !workOrders.length" class="flex flex-col gap-3" aria-busy="true">
+      <USkeleton v-for="n in 3" :key="n" class="h-20" />
+    </div>
+    <div
+      v-else-if="workOrders.length"
+      role="radiogroup"
+      aria-label="Work order disetujui"
+      class="flex max-h-[50svh] flex-col gap-3 overflow-y-auto p-1"
+    >
+      <button
+        v-for="wo in workOrders"
+        :key="wo.id"
+        type="button"
+        role="radio"
+        :aria-checked="selectedWoId === wo.id"
+        class="flex min-h-20 items-center justify-between gap-3 rounded-lg px-4 py-3 text-left ring transition focus-visible:ring-2 focus-visible:outline-none"
+        :class="selectedWoId === wo.id ? 'bg-primary/10 ring-2 ring-primary' : 'bg-elevated/50 ring-default hover:bg-elevated'"
+        @click="selectedWoId = wo.id"
+      >
+        <span class="min-w-0">
+          <span class="block text-lg font-semibold text-highlighted">{{ wo.machineCode }} · {{ wo.partNumber }}</span>
+          <span class="block text-muted wrap-break-word">{{ formatDateOnly(wo.productionDate, 'd MMM') }} · {{ wo.shiftName }} · {{ formatNumber(wo.plannedQty) }} pcs</span>
+          <span class="block text-sm text-muted tabular-nums">{{ wo.number }}</span>
+        </span>
+        <UIcon
+          :name="selectedWoId === wo.id ? 'i-lucide-circle-check' : 'i-lucide-circle'"
+          class="size-7 shrink-0"
+          :class="selectedWoId === wo.id ? 'text-primary' : 'text-dimmed'"
+        />
+      </button>
+    </div>
     <p v-if="!loadingWorkOrders && !loadError && !workOrders.length" class="text-muted">
       Belum ada work order disetujui untuk mesin Anda.
     </p>
@@ -510,7 +536,7 @@ onUnmounted(() => {
     <section class="flex flex-col gap-4">
       <div class="flex flex-col gap-2 text-center">
         <span class="text-xl text-muted">Output</span>
-        <span class="text-8xl font-bold text-highlighted tabular-nums">{{ formatNumber(output) }}</span>
+        <span class="text-7xl font-bold sm:text-8xl text-highlighted tabular-nums">{{ formatNumber(output) }}</span>
         <span class="text-xl text-muted">dari {{ formatNumber(activeWo?.plannedQty) }} pcs</span>
         <UProgress :model-value="progress.current" :max="progress.max" size="xl" />
         <span class="text-muted">{{ activeWo?.partNumber }} · {{ activeWo?.partName }}</span>
@@ -542,7 +568,7 @@ onUnmounted(() => {
         icon="i-lucide-circle-play"
         size="xl"
         block
-        class="h-32 text-4xl"
+        class="h-32 text-4xl transition active:scale-98"
         :ui="{ leadingIcon: 'size-10' }"
         :disabled="!isEnabled('shoot', shown.state)"
         @click="shoot"
@@ -559,7 +585,7 @@ onUnmounted(() => {
         @click="autoOn ? stopAuto() : startAuto(activeWo.plannedCtSec)"
       />
 
-      <!-- Satu tombol berganti fungsi (Break → Selesai break); aktif atau
+      <!-- Satu tombol berganti fungsi (Istirahat → Selesai istirahat); aktif atau
            tidaknya HANYA dari isEnabled (config/machineActions.js) -->
       <div class="grid grid-cols-2 gap-3">
         <UButton
@@ -587,7 +613,7 @@ onUnmounted(() => {
         />
 
         <UButton
-          :label="shown.state === 'BREAK' ? 'Selesai break' : 'Break'"
+          :label="shown.state === 'BREAK' ? 'Selesai istirahat' : 'Istirahat'"
           :icon="shown.state === 'BREAK' ? 'i-lucide-play' : 'i-lucide-coffee'"
           color="warning"
           :variant="shown.state === 'BREAK' ? 'outline' : 'solid'"
@@ -622,30 +648,18 @@ onUnmounted(() => {
           @click="changeState('SETUP_END')"
         />
 
-        <!-- Change Part (2.9) belum punya event di BE: menunggu keputusan BE tim -->
         <UButton
-          label="Change part (belum tersedia)"
-          icon="i-lucide-replace"
+          label="Input NG"
+          icon="i-lucide-badge-x"
           color="neutral"
           variant="soft"
           size="xl"
           block
           class="h-16 text-lg"
-          :disabled="!isEnabled('changePart', shown.state)"
+          :disabled="!isEnabled('reportNg', shown.state)"
+          @click="ngOpen = true"
         />
       </div>
-
-      <UButton
-        label="Input NG"
-        icon="i-lucide-badge-x"
-        color="neutral"
-        variant="soft"
-        size="xl"
-        block
-        class="h-16 text-xl"
-        :disabled="!isEnabled('reportNg', shown.state)"
-        @click="ngOpen = true"
-      />
 
       <UButton
         label="Finish shift"

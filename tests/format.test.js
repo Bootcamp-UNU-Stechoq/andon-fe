@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatDuration, formatMinutes, formatNumber, formatPcs, formatPercent } from '../src/utils/format'
+import { formatDuration, formatMinutes, formatNumber, formatPcs, formatPercent, formatPoints } from '../src/utils/format'
 import { toSheetRows } from '../src/utils/export'
 
 describe('format', () => {
@@ -58,5 +58,12 @@ describe('toSheetRows', () => {
       { key: 'output', label: 'Output', format: value => value ?? '-' }
     ]
     expect(toSheetRows(rows, columns)).toEqual([{ Kode: 'MC-01', Output: 0 }])
+  })
+})
+
+describe('formatPoints', () => {
+  it('selisih rasio ditulis dalam poin, null tetap strip', () => {
+    expect(formatPoints(0.031)).toBe('3,1 poin')
+    expect(formatPoints(null)).toBe('-')
   })
 })

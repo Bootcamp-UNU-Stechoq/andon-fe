@@ -22,7 +22,7 @@ import { useEventQueue } from '../../composables/useEventQueue'
 import { formatWib } from '../../utils/date'
 import { formatNumber } from '../../utils/format'
 
-definePage({ meta: { permission: 'production:operate' } })
+definePage({ meta: { title: 'Contoh antrean', permission: 'production:operate' } })
 
 const toast = useToast()
 

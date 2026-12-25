@@ -54,7 +54,7 @@ async function save() {
 </script>
 
 <template>
-  <UModal v-model:open="open" title="Input NG" :description="actual !== null ? `Actual ${actual} pcs · NG tercatat ${ng ?? 0} pcs` : undefined">
+  <UModal v-model:open="open" title="Input NG" :description="actual !== null ? `Aktual ${actual} pcs · NG tercatat ${ng ?? 0} pcs` : undefined">
     <template #body>
       <div class="space-y-4">
         <UAlert

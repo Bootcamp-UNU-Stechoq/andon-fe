@@ -1,6 +1,8 @@
 <script setup>
 import { useAuthStore } from '../stores/auth'
 
+definePage({ meta: { title: 'Akses ditolak' } })
+
 const auth = useAuthStore()
 </script>
 

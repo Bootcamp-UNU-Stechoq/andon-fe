@@ -21,7 +21,7 @@ const columns = [
   { accessorKey: 'actualQty', header: 'Aktual', cell: ({ row }) => formatNumber(row.original.actualQty) },
   { accessorKey: 'ngQty', header: 'NG', cell: ({ row }) => formatNumber(row.original.ngQty) },
   { accessorKey: 'setupSec', header: 'Dandori', cell: ({ row }) => minutes(row.original.setupSec) },
-  { accessorKey: 'abnormalitySec', header: 'Line stop', cell: ({ row }) => minutes(row.original.abnormalitySec) },
+  { accessorKey: 'abnormalitySec', header: 'Abnormality', cell: ({ row }) => minutes(row.original.abnormalitySec) },
   // OEE pecahan 0–1. insufficientData (misalnya jam tanpa Shoot) → '-', bukan 0%
   {
     accessorKey: 'oee',

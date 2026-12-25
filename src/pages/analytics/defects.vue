@@ -1,7 +1,7 @@
 <script setup>
 /*
  * Pareto defect: batang qty NG per jenis defect (terurut turun dari BE)
- * dan garis persen kumulatif. Klik batang untuk melihat catatan NG-nya.
+ * dan garis persen kumulatif. Garis putus-putus = 80% kumulatif. Klik batang untuk melihat catatan NG-nya.
  */
 import { computed, ref, useTemplateRef } from 'vue'
 import { defectLogs } from '../../api/reports'
@@ -13,7 +13,7 @@ import { formatNumber, formatPcs, formatPercent } from '../../utils/format'
 import { toPareto } from '../../utils/pareto'
 import { toParams } from '../../utils/reportFilter'
 
-definePage({ meta: { permission: 'analytics:read' } })
+definePage({ meta: { title: 'Pareto defect', permission: 'analytics:read' } })
 
 const { data, loading, error, load, reload } = useReport('defects')
 const { filter, error: filterError } = useSharedFilter(load)
@@ -27,7 +27,7 @@ const NG = 'NG'
 const chartOption = computed(() => ({
   tooltip: { trigger: 'axis' },
   legend: { top: 0 },
-  grid: { left: 56, right: 56, bottom: 56, top: 40 },
+  grid: { left: 56, right: 56, bottom: 56, top: 64 },
   xAxis: {
     type: 'category',
     data: pareto.value.map(row => row.name),
@@ -35,10 +35,10 @@ const chartOption = computed(() => ({
   },
   yAxis: [
     { type: 'value', name: 'pcs', axisLabel: { formatter: value => formatNumber(value) } },
-    { type: 'value', name: 'Kumulatif', min: 0, max: 1, axisLabel: { formatter: value => formatPercent(value) }, splitLine: { show: false } }
+    { type: 'value', name: 'Kumulatif', min: 0, max: 1, axisLabel: { formatter: value => `${formatNumber(value * 100)}%` }, splitLine: { show: false } }
   ],
   series: [
-    { name: NG, type: 'bar', data: pareto.value.map(row => row.qty), tooltip: { valueFormatter: value => formatPcs(value) } },
+    { name: NG, type: 'bar', barMaxWidth: 48, itemStyle: { borderRadius: [4, 4, 0, 0] }, data: pareto.value.map(row => row.qty), tooltip: { valueFormatter: value => formatPcs(value) } },
     {
       name: 'Kumulatif',
       type: 'line',
@@ -46,7 +46,7 @@ const chartOption = computed(() => ({
       data: pareto.value.map(row => row.cumulativeRatio),
       tooltip: { valueFormatter: value => formatPercent(value) },
       // Garis bantu 80%: jenis defect di kiri garis ini yang diprioritaskan
-      markLine: { symbol: 'none', data: [{ yAxis: 0.8 }], label: { formatter: '80%' }, lineStyle: { type: 'dashed' } }
+      markLine: { symbol: 'none', data: [{ yAxis: 0.8 }], label: { show: false }, lineStyle: { type: 'dashed' } }
     }
   ]
 }))
@@ -105,6 +105,8 @@ function onExportXlsx() {
     <template #actions>
       <UButton
         label="PNG"
+        aria-label="Unduh grafik PNG"
+        :ui="{ label: 'hidden sm:inline' }"
         icon="i-lucide-image-down"
         color="neutral"
         variant="outline"
@@ -113,6 +115,8 @@ function onExportXlsx() {
       />
       <UButton
         label="Excel"
+        aria-label="Unduh Excel"
+        :ui="{ label: 'hidden sm:inline' }"
         icon="i-lucide-file-spreadsheet"
         color="neutral"
         variant="outline"
@@ -121,7 +125,7 @@ function onExportXlsx() {
       />
     </template>
 
-    <div class="grid gap-4 sm:grid-cols-3">
+    <div class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
       <KpiCard
         label="Total NG"
         :value="summary.totalNg"
@@ -137,7 +141,7 @@ function onExportXlsx() {
       />
     </div>
 
-    <UPageCard title="Pareto defect" description="Klik batang untuk melihat catatan NG-nya" variant="subtle">
+    <UPageCard title="Pareto defect" description="Garis putus-putus = 80% kumulatif. Klik batang untuk melihat catatan NG-nya" variant="subtle">
       <ChartBase
         ref="chart"
         :option="chartOption"

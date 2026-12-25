@@ -14,7 +14,7 @@ import { applyChange, latencyMs } from './andonLive'
  *
  * Dua penanda yang berbeda:
  *   connected = false             layar terputus dari server: "Data tidak mutakhir"
- *   snapshot.isConnected = false  Playground mesin ini terputus: "Simulator terputus"
+ *   snapshot.isConnected = false  Playground mesin ini terputus: "Playground terputus"
  * Lama tidak ada pesan BUKAN tanda data basi: server hanya mengirim saat ada
  * perubahan, dan mesin yang break bisa diam 60 menit.
  *
@@ -68,6 +68,7 @@ export const useMachineLiveStore = defineStore('machineLive', () => {
   })
 
   socket.on('andon:change', (change) => {
+    if (!code) return // halaman mesin sudah ditinggalkan, socket masih dipakai halaman lain
     // Sisa perubahan mesin sebelumnya saat layar berpindah mesin
     if (change.machineCode && snapshot.value && change.machineCode !== snapshot.value.machine.code) return
     snapshot.value = applyChange(snapshot.value, change)
@@ -105,6 +106,9 @@ export const useMachineLiveStore = defineStore('machineLive', () => {
    */
   function stop(machineCode = code) {
     if (machineCode !== code) return
+    // Socket bisa tetap terbuka karena dipakai papan seluruh mesin atau
+    // peringatan lini; keluar dari room mesin agar tidak terus dikirimi
+    if (code && socket.connected) socket.emit('andon:unsubscribe', code)
     code = null
     if (acquired) {
       acquired = false

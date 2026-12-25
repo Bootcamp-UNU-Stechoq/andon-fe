@@ -8,6 +8,8 @@
  *            type state      { state, since }
  *            type hourly     { rows, downtimeSec, planning }  tiap 60 detik (BE: cron 5 menit) dan setelah input NG
  *            type connection { isConnected }            Playground tersambung atau tidak
+ *   klien → overview:subscribe            ack { ok: true, machines: [baris], serverTime }
+ *   server → overview:change              satu baris utuh + serverTime
  *   server → alert:line                   { machineCode, machineName, abnormalityCode, abnormalityName, since, serverTime }
  *                                         ke semua layar
  *
@@ -176,6 +178,86 @@ module.exports = function setupAndon({ io, db, auth, connectedMachines }) {
   }
 
   // -------------------------------------------------------------------------
+  // Papan seluruh mesin (P12)
+  // -------------------------------------------------------------------------
+
+  const round4 = value => Math.round(value * 10_000) / 10_000
+  const div = (a, b) => (b > 0 ? a / b : 0)
+  const OVERDUE_MS = 2 * 3_600_000
+
+  /** Detik per keadaan selama sesi: { STOP, SETUP, BREAK }. */
+  function stateTotals(session) {
+    const segments = timeline(session)
+    return Object.fromEntries(['STOP', 'SETUP', 'BREAK'].map(state => [state, secondsIn(segments, state, 0, Number.MAX_SAFE_INTEGER)]))
+  }
+
+  /** Kejadian terakhir di sesi (Shoot, perubahan keadaan, NG) dalam milidetik. */
+  function lastEventAt(session) {
+    const times = [
+      session.startedAt,
+      session.stateSince,
+      ...db.get('cycles').filter({ shiftSessionId: session.id }).map('occurredAt').value(),
+      ...db.get('sessionDefects').filter({ shiftSessionId: session.id }).map('occurredAt').value()
+    ]
+    return Math.max(...times.map(value => Date.parse(value)))
+  }
+
+  function overviewRow(machine) {
+    const { state, workOrder, output, lastCtSec, isConnected } = snapshot(machine)
+    const row = {
+      machine: { id: machine.id, code: machine.code, name: machine.name, line: machine.line },
+      isConnected,
+      lastSeenAt: null,
+      state: state.state,
+      since: state.since,
+      abnormality: state.abnormality ? { code: state.abnormality.code, name: state.abnormality.name } : null,
+      session: null,
+      workOrder: null,
+      lastCtSec: null,
+      kpi: null
+    }
+    const session = db.get('shiftSessions').find({ machineId: machine.id, finishedAt: null }).value()
+    if (!session) return row
+
+    const wo = db.get('workOrders').find({ id: session.workOrderId }).value()
+    const shift = db.get('shifts').find({ id: wo.shiftId }).value()
+    const ng = db.get('sessionDefects').filter({ shiftSessionId: session.id }).sumBy('qty').value() ?? 0
+    const totals = stateTotals(session)
+    const start = Date.parse(session.startedAt)
+    const availableSec = (Date.now() - start) / 1000 - totals.BREAK
+    const downtime = totals.STOP + totals.SETUP
+    const operatingSec = Math.max(availableSec - downtime, 0)
+    const [a, p, q] = [div(operatingSec, availableSec), div(workOrder.plannedCtSec * output, operatingSec), div(output - ng, output)]
+    // Penyederhanaan: jam selesai = awal sesi + 8 jam, bukan jam shift masterdata
+    const shiftEnd = start + PLANNED_SHIFT_MS
+    return {
+      ...row,
+      session: {
+        id: session.id,
+        startedAt: session.startedAt,
+        operatorName: db.get('users').find({ id: session.operatorId }).value()?.name ?? null,
+        shiftName: shift?.name ?? null,
+        output,
+        ng,
+        overdue: Date.now() > shiftEnd + OVERDUE_MS,
+        suggestedFinishAt: iso(Math.min(Date.now(), Math.max(lastEventAt(session), shiftEnd)))
+      },
+      workOrder: { id: wo.id, ...workOrder },
+      lastCtSec,
+      kpi: {
+        oee: round4(a * p * q),
+        availability: round4(a),
+        performance: round4(p),
+        quality: round4(q),
+        downtimeSec: Math.round(downtime),
+        insufficientData: availableSec <= 0 || operatingSec <= 0 || output === 0
+      }
+    }
+  }
+
+  const overview = () => db.get('machines').filter({ isActive: true }).sortBy(['line', 'code']).value().map(overviewRow)
+
+  // -------------------------------------------------------------------------
   // Socket
   // -------------------------------------------------------------------------
 
@@ -204,9 +286,20 @@ module.exports = function setupAndon({ io, db, auth, connectedMachines }) {
       socket.join(`andon:${code}`)
       reply(snapshot(machine))
     })
+    socket.on('andon:unsubscribe', machineCode => socket.leave(`andon:${String(machineCode ?? '').trim().toUpperCase()}`))
+
+    socket.on('overview:subscribe', (ack) => {
+      socket.join('overview')
+      if (typeof ack === 'function') ack({ ok: true, machines: overview(), serverTime: new Date().toISOString() })
+    })
+    socket.on('overview:unsubscribe', () => socket.leave('overview'))
   })
 
   function emitChange(machineCode, change) {
+    if (nsp.adapter.rooms.get('overview')?.size) {
+      const machine = db.get('machines').find({ code: machineCode, isActive: true }).value()
+      if (machine) nsp.to('overview').emit('overview:change', { ...overviewRow(machine), serverTime: new Date().toISOString() })
+    }
     nsp.to(`andon:${machineCode}`).emit('andon:change', { machineCode, ...change, serverTime: new Date().toISOString() })
   }
 
@@ -224,6 +317,9 @@ module.exports = function setupAndon({ io, db, auth, connectedMachines }) {
 
   return {
     emitChange,
+    overview,
+    stateTotals,
+    lastEventAt,
     // Setelah input NG, seperti BE: kolom NG dan OEE tidak menunggu kiriman berkala
     publishHourlyFor: machineId => publishHourly(db.get('machines').find({ id: machineId }).value()),
     alertLine: payload => nsp.emit('alert:line', { ...payload, serverTime: new Date().toISOString() })

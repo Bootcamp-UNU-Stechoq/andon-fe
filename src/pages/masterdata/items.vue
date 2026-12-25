@@ -2,7 +2,7 @@
 import MasterdataCrud from '../../components/MasterdataCrud.vue'
 import { MASTERDATA_CONFIG } from '../../config/masterdata'
 
-definePage({ meta: { permission: 'masterdata:read' } })
+definePage({ meta: { title: 'Item', permission: 'masterdata:read' } })
 
 const config = MASTERDATA_CONFIG.items
 </script>

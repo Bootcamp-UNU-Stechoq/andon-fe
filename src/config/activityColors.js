@@ -7,7 +7,7 @@
 export const ACTIVITY = {
   production: { label: 'Produksi', color: '#16a34a' },
   setup: { label: 'Dandori', color: '#2563eb' },
-  break: { label: 'Break', color: '#a3a3a3' },
+  break: { label: 'Istirahat', color: '#a3a3a3' },
   idle: { label: 'Idle', color: '#f59e0b' },
   abnormality: { label: 'Abnormality', color: '#dc2626' }
 }

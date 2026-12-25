@@ -58,5 +58,6 @@ export const WO_HISTORY_ACTIONS = {
   REJECT: 'Ditolak',
   CANCEL: 'Dibatalkan',
   START: 'Start shift',
-  FINISH: 'Finish shift'
+  FINISH: 'Finish shift',
+  FORCE_FINISH: 'Diakhiri paksa'
 }

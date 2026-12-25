@@ -14,7 +14,7 @@ Kode di materi P09 (PDF) ditulis untuk "aplikasi tim" secara umum. Starter repo 
 | 4.1 Header + jam WIB | Judul lewat `Teleport` ke `#kiosk-title`; jam di `src/components/KioskClock.vue` (layout kiosk) |
 | 4.3 Warna CT | `ctTone` di `src/utils/andonView.js`, `tests/andonView.test.js` |
 | 4.7 Tabel KPI per jam | `src/components/andon/HourlyTable.vue` (Rencana, Aktual, NG, Dandori, Line stop, OEE), `hourlyRows` di `src/utils/andonView.js` |
-| Banner "Data tidak mutakhir" / "Simulator terputus" | `src/components/andon/LiveBanner.vue` |
+| Banner "Data tidak mutakhir" / "Playground terputus" | `src/components/andon/LiveBanner.vue` |
 | Peringatan lini 30 detik | `watch(alert)` di `src/pages/andon/[code].vue` |
 | Latensi `?debug=1` | `latencyMs` di `src/stores/andonLive.js`, pojok kanan bawah halaman Andon |
 | Format jam `HH:mm` WIB | `formatJamWib` di `src/utils/date.js`, `tests/date.test.js` |
@@ -65,7 +65,7 @@ Daftar lengkap ada di `docs/QA-P09.md` repo BE (F1–F10). Ringkasnya:
 | --- | --- |
 | Shoot di Playground, Andon terbuka di jendela lain | Output dan CT berubah tanpa muat ulang; latensi `?debug=1` < 2 000 ms |
 | Matikan BE lalu nyalakan lagi | Banner kuning "Data tidak mutakhir" dengan jam pembaruan terakhir, lalu pulih tanpa muat ulang |
-| Tutup tab Playground satu-satunya | Banner "Simulator terputus", bukan banner kuning |
+| Tutup tab Playground satu-satunya | Banner "Playground terputus", bukan banner kuning |
 | Mulai abnormality di MC-02 | Layar MC-02: status Stop + nama abnormality; layar MC-01: banner merah 30 detik |
 | `/andon/MC-01` dengan akun Operator | Diarahkan ke `/forbidden` |
 | `/andon/MC-99` | Pesan "Mesin MC-99 tidak ditemukan", bukan layar kosong |
