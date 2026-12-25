@@ -4,6 +4,8 @@
  * disimpan di store sharedFilter, jadi pindah laporan tidak mengulang
  * pilihan tanggal dan mesin.
  */
+import PageNavbar from '../../components/PageNavbar.vue'
+
 definePage({ meta: { title: 'Analitik', permission: 'analytics:read' } })
 
 const reports = [
@@ -17,11 +19,7 @@ const reports = [
 <template>
   <UDashboardPanel id="analytics">
     <template #header>
-      <UDashboardNavbar title="Analitik Produksi">
-        <template #leading>
-          <UDashboardSidebarCollapse />
-        </template>
-      </UDashboardNavbar>
+      <PageNavbar title="Analitik produksi" />
     </template>
 
     <template #body>

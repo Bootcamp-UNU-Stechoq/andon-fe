@@ -9,6 +9,7 @@ import { computed } from 'vue'
 import { useAuthStore } from '../stores/auth'
 import { filterMenu } from '../config/menu'
 import { formatWib } from '../utils/date'
+import PageNavbar from '../components/PageNavbar.vue'
 import OperatorHome from '../components/home/OperatorHome.vue'
 import SupervisorHome from '../components/home/SupervisorHome.vue'
 
@@ -32,14 +33,9 @@ const today = formatWib(new Date(), 'EEEE, d MMMM yyyy')
 <template>
   <UDashboardPanel id="home">
     <template #header>
-      <UDashboardNavbar title="Beranda">
-        <template #leading>
-          <UDashboardSidebarCollapse />
-        </template>
-        <template #right>
-          <span class="hidden text-sm text-muted sm:inline">{{ today }}</span>
-        </template>
-      </UDashboardNavbar>
+      <PageNavbar title="Beranda">
+        <span class="hidden text-sm text-muted sm:inline">{{ today }}</span>
+      </PageNavbar>
     </template>
 
     <template #body>

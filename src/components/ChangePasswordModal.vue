@@ -62,9 +62,15 @@ async function onSubmit(event) {
 </script>
 
 <template>
-  <UModal v-model:open="open" title="Ganti kata sandi" description="Perangkat lain yang memakai akun ini akan diminta masuk lagi dalam beberapa menit.">
+  <UModal
+    v-model:open="open"
+    title="Ganti kata sandi"
+    description="Perangkat lain yang memakai akun ini akan diminta masuk lagi dalam beberapa menit."
+    :ui="{ footer: 'justify-end' }"
+  >
     <template #body>
       <UForm
+        id="change-password-form"
         ref="form"
         :schema="schema"
         :state="state"
@@ -101,17 +107,21 @@ async function onSubmit(event) {
           icon="i-lucide-circle-alert"
           :title="errorMessage"
         />
-
-        <div class="flex justify-end gap-2">
-          <UButton
-            label="Batal"
-            color="neutral"
-            variant="ghost"
-            @click="open = false"
-          />
-          <UButton type="submit" label="Ganti kata sandi" :loading="saving" />
-        </div>
       </UForm>
+    </template>
+    <template #footer>
+      <UButton
+        label="Batal"
+        color="neutral"
+        variant="outline"
+        @click="open = false"
+      />
+      <UButton
+        type="submit"
+        form="change-password-form"
+        label="Ganti kata sandi"
+        :loading="saving"
+      />
     </template>
   </UModal>
 </template>

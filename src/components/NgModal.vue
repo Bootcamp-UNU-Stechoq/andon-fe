@@ -65,10 +65,19 @@ async function save() {
           :title="errorMsg"
         />
 
-        <p v-if="!defects.length" class="text-muted">
-          Belum ada jenis defect aktif di masterdata.
-        </p>
-        <div class="grid grid-cols-2 gap-2">
+        <UEmpty
+          v-if="!defects.length"
+          icon="i-lucide-list-x"
+          title="Belum ada jenis defect aktif"
+          description="Hubungi admin untuk menambahkannya di masterdata."
+          variant="naked"
+        />
+        <div
+          v-else
+          class="grid grid-cols-2 gap-2"
+          role="group"
+          aria-label="Jenis defect"
+        >
           <UButton
             v-for="defect in defects"
             :key="defect.id"
@@ -77,6 +86,7 @@ async function save() {
             block
             class="h-16 text-lg"
             :variant="state.defectId === defect.id ? 'solid' : 'soft'"
+            :aria-pressed="state.defectId === defect.id"
             :icon="state.defectId === defect.id ? 'i-lucide-check' : undefined"
             @click="state.defectId = defect.id"
           />

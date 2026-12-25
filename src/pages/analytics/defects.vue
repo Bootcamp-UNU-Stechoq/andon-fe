@@ -103,29 +103,14 @@ function onExportXlsx() {
     @retry="reload"
   >
     <template #actions>
-      <UButton
-        label="PNG"
-        aria-label="Unduh grafik PNG"
-        :ui="{ label: 'hidden sm:inline' }"
-        icon="i-lucide-image-down"
-        color="neutral"
-        variant="outline"
+      <ExportMenu
         :disabled="pareto.length === 0"
-        @click="downloadChart(chart, exportName('defect', filter))"
-      />
-      <UButton
-        label="Excel"
-        aria-label="Unduh Excel"
-        :ui="{ label: 'hidden sm:inline' }"
-        icon="i-lucide-file-spreadsheet"
-        color="neutral"
-        variant="outline"
-        :disabled="pareto.length === 0"
-        @click="onExportXlsx"
+        @png="downloadChart(chart, exportName('defect', filter))"
+        @xlsx="onExportXlsx"
       />
     </template>
 
-    <div class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
+    <KpiGrid :columns="3">
       <KpiCard
         label="Total NG"
         :value="summary.totalNg"
@@ -139,7 +124,7 @@ function onExportXlsx() {
         unit="pcs"
         icon="i-lucide-trending-up"
       />
-    </div>
+    </KpiGrid>
 
     <UPageCard title="Pareto defect" description="Garis putus-putus = 80% kumulatif. Klik batang untuk melihat catatan NG-nya" variant="subtle">
       <ChartBase

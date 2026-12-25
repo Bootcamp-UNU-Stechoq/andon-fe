@@ -35,3 +35,9 @@ export async function commit(file, month) {
 export async function list(params) {
   return unwrapList(await client.get('/monthly-plans', { params }))
 }
+
+/** Templat .xlsx kosong dengan judul kolom yang benar. @returns {Promise<Blob>} */
+export async function template() {
+  const { data } = await client.get('/monthly-plans/template', { responseType: 'blob' })
+  return data
+}

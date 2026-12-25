@@ -26,7 +26,7 @@ const jsonServer = require('json-server')
 const { Server } = require('socket.io')
 const { z } = require('zod')
 const multer = require('multer')
-const { FileError, readRows, validateRows } = require('./monthlyPlans.cjs')
+const { FileError, buildTemplate, readRows, validateRows } = require('./monthlyPlans.cjs')
 const setupProduction = require('./production.cjs')
 const setupAndon = require('./andon.cjs')
 const setupReports = require('./reports.cjs')
@@ -759,6 +759,11 @@ async function main() {
     }
     db.write()
     res.status(201).json({ data: { month, rowCount: rows.length, replacedCount: old.length } })
+  })
+
+  api.get('/monthly-plans/template', requirePermission('workorder:write'), (_req, res) => {
+    res.attachment('templat-rencana-bulanan.xlsx')
+    res.send(buildTemplate())
   })
 
   api.get('/monthly-plans', requirePermission('workorder:write'), (req, res) => {

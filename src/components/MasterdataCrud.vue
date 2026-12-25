@@ -1,12 +1,22 @@
 <script setup>
-import { onMounted, reactive, ref, useTemplateRef } from 'vue'
+/*
+ * Daftar, cari, filter, tambah, ubah, dan nonaktifkan satu jenis masterdata,
+ * seluruhnya dari MASTERDATA_CONFIG. Halaman masterdata/*.vue hanya memilih
+ * konfigurasinya.
+ */
+import { computed, onMounted, reactive, ref, useTemplateRef } from 'vue'
+import { useRouter } from 'vue-router'
 import { createMasterdataApi } from '../api/masterdata'
 import { listOptions } from '../api/lookups'
+import { useConfirm } from '../composables/useConfirm'
 import { ALL, useCrudList } from '../composables/useCrudList'
 import { useAuthStore } from '../stores/auth'
 import { formatNumber } from '../utils/format'
-import FilterToolbar from './FilterToolbar.vue'
+import ActiveBadge from './ActiveBadge.vue'
+import ListFooter from './ListFooter.vue'
+import LoadError from './LoadError.vue'
 import MasterdataForm from './MasterdataForm.vue'
+import PageNavbar from './PageNavbar.vue'
 
 const props = defineProps({
   config: {
@@ -17,9 +27,11 @@ const props = defineProps({
 
 const auth = useAuthStore()
 const toast = useToast()
+const router = useRouter()
+const confirm = useConfirm()
 const fields = props.config.fields
 const api = createMasterdataApi(props.config.resource, fields.map(field => field.key))
-const { rows, meta, loading, error, reload, page, search, filters } = useCrudList(
+const { rows, meta, loading, error, reload, page, limit, search, filters } = useCrudList(
   api.list,
   { filters: { active: ALL, ...(props.config.roleFilter ? { roleId: ALL } : {}) } }
 )
@@ -32,14 +44,30 @@ const statusOptions = [
 const columns = [
   ...fields
     .filter(field => field.table !== false)
-    .map(field => ({ accessorKey: field.key, header: field.label })),
+    .map(field => ({
+      accessorKey: field.key,
+      header: field.label,
+      ...(field.type === 'number' ? { meta: { class: { th: 'text-end', td: 'text-end tabular-nums' } } } : {})
+    })),
   { accessorKey: 'isActive', header: 'Status' },
-  { id: 'actions', header: '' }
+  { id: 'actions', header: '', meta: { class: { td: 'text-end' } } }
 ]
 const lookupOptions = reactive({})
 const lookupError = ref(null)
 const editor = useTemplateRef('editor')
-const togglingId = ref(null)
+
+// Hanya mesin yang punya halaman detail (relasi mesin dan item)
+const detailPath = props.config.resource === '/machines' ? row => `/masterdata/machines/${row.id}` : null
+const isUsers = props.config.resource === '/users'
+const labelOf = row => row.name ?? row.partName ?? row.code
+
+const isFiltered = computed(() => Boolean(search.value) || Object.values(filters).some(value => value !== ALL))
+
+function resetFilters() {
+  search.value = ''
+  for (const key of Object.keys(filters)) filters[key] = ALL
+}
+
 function toastError(err, title) {
   toast.add({
     title: title ?? err.message,
@@ -61,22 +89,57 @@ onMounted(async () => {
   }
 })
 
-async function toggleActive(row, isActive) {
-  togglingId.value = row.id
+async function setActive(row, isActive) {
   try {
     await api.setActive(row.id, isActive)
     toast.add({
-      title: `${props.config.title} ${row.name ?? row.partName} ${isActive ? 'diaktifkan' : 'dinonaktifkan'}`,
+      title: `${labelOf(row)} ${isActive ? 'diaktifkan' : 'dinonaktifkan'}`,
       color: 'success',
       icon: 'i-lucide-check'
     })
     await reload()
+    return true
   } catch (err) {
-    toastError(err, `${props.config.title} gagal diubah`)
-  } finally {
-    togglingId.value = null
+    toastError(err, `${labelOf(row)} gagal diubah`)
+    return false
   }
 }
+
+// Menonaktifkan memengaruhi pengguna lain (pilihan hilang dari form), jadi
+// dikonfirmasi. Mengaktifkan kembali tidak merugikan siapa pun.
+function toggleActive(row) {
+  if (!row.isActive) return setActive(row, true)
+  return confirm({
+    title: `Nonaktifkan ${labelOf(row)}?`,
+    description: isUsers
+      ? 'Pengguna ini langsung dikeluarkan dan tidak bisa masuk lagi sampai diaktifkan kembali.'
+      : 'Data lama tetap tersimpan, tetapi tidak bisa dipilih lagi untuk transaksi baru.',
+    confirmLabel: 'Nonaktifkan',
+    action: () => setActive(row, false)
+  })
+}
+
+function rowMenu(row) {
+  const canWrite = auth.can('masterdata:write')
+  return [
+    [
+      detailPath && { label: 'Lihat detail', icon: 'i-lucide-eye', to: detailPath(row) },
+      canWrite && { label: 'Ubah', icon: 'i-lucide-pencil', onSelect: () => editor.value?.openEdit(row) }
+    ].filter(Boolean),
+    canWrite
+      ? [row.isActive
+          ? { label: 'Nonaktifkan', icon: 'i-lucide-circle-minus', color: 'error', onSelect: () => toggleActive(row) }
+          : { label: 'Aktifkan', icon: 'i-lucide-circle-check', onSelect: () => toggleActive(row) }]
+      : []
+  ].filter(group => group.length > 0)
+}
+
+// Klik baris: detail bila ada, selain itu form ubah
+const onRowSelect = computed(() => {
+  if (detailPath) return (_event, row) => router.push(detailPath(row.original))
+  if (auth.can('masterdata:write')) return (_event, row) => editor.value?.openEdit(row.original)
+  return undefined
+})
 
 // Isi satu field untuk kartu ponsel dan kolom enum
 function display(field, row) {
@@ -88,13 +151,18 @@ function display(field, row) {
   return value || '-'
 }
 
-// Judul kartu: kode lalu nama; pengguna lebih dikenal dari namanya daripada NIK
+// Kartu ponsel: dua field pertama menjadi judul, sisanya di bawahnya
 const cardFields = fields.filter(field => field.table !== false)
-if (props.config.resource === '/users') cardFields.sort((a, b) => (b.key === 'name') - (a.key === 'name'))
 const enumFields = fields.filter(field => field.optionLabels)
+const relationFields = fields.filter(field => field.type === 'multi-select')
+const BADGE_LIMIT = 4
 
 function selectedLabel(key, value) {
   return lookupOptions[key]?.find(option => option.value === value)?.label ?? '-'
+}
+
+function labelsOf(key, values) {
+  return (values ?? []).map(value => selectedLabel(key, value))
 }
 
 function selectedLabels(key, values) {
@@ -105,28 +173,34 @@ function selectedLabels(key, values) {
 <template>
   <UDashboardPanel :id="`masterdata-${config.resource.slice(1)}`">
     <template #header>
-      <UDashboardNavbar :title="config.title">
-        <template #leading>
-          <UDashboardSidebarCollapse />
-        </template>
-        <template #right>
-          <UButton
-            v-if="auth.can('masterdata:write')"
-            icon="i-lucide-plus"
-            :label="`Tambah ${config.singular}`"
-            :aria-label="`Tambah ${config.singular}`"
-            :ui="{ label: 'hidden sm:inline' }"
-            @click="editor?.openCreate()"
-          />
-        </template>
-      </UDashboardNavbar>
+      <PageNavbar :title="config.title">
+        <UButton
+          v-if="auth.can('masterdata:write')"
+          icon="i-lucide-plus"
+          :label="`Tambah ${config.singular}`"
+          :aria-label="`Tambah ${config.singular}`"
+          :ui="{ label: 'hidden sm:inline' }"
+          @click="editor?.openCreate()"
+        />
+      </PageNavbar>
+    </template>
 
-      <FilterToolbar>
+    <template #body>
+      <UAlert
+        v-if="config.notice"
+        color="neutral"
+        variant="subtle"
+        icon="i-lucide-info"
+        :description="config.notice"
+      />
+
+      <div class="flex flex-wrap items-center gap-2">
         <UInput
           v-model="search"
           icon="i-lucide-search"
           :placeholder="`Cari ${config.title.toLowerCase()}…`"
-          class="w-full sm:w-64"
+          :aria-label="`Cari ${config.title.toLowerCase()}`"
+          class="w-full sm:w-72"
         />
         <USelect
           v-model="filters.active"
@@ -142,32 +216,27 @@ function selectedLabels(key, values) {
           aria-label="Filter peran"
           class="min-w-0 flex-1 sm:w-40 sm:flex-none"
         />
-      </FilterToolbar>
-    </template>
+        <UButton
+          v-if="isFiltered"
+          label="Atur ulang"
+          icon="i-lucide-rotate-ccw"
+          color="neutral"
+          variant="ghost"
+          @click="resetFilters"
+        />
+      </div>
 
-    <template #body>
-      <UAlert
-        v-if="config.notice"
-        color="info"
-        variant="subtle"
-        icon="i-lucide-info"
-        :description="config.notice"
-      />
-      <UAlert
+      <LoadError
         v-if="lookupError"
-        color="error"
-        variant="subtle"
         title="Pilihan form gagal dimuat"
-        :description="lookupError.message"
+        :error="lookupError"
+        :retry="false"
       />
-      <UAlert
+      <LoadError
         v-if="error"
-        color="error"
-        variant="subtle"
-        icon="i-lucide-circle-alert"
         :title="`${config.title} gagal dimuat`"
-        :description="error.message"
-        :actions="[{ label: 'Coba lagi', icon: 'i-lucide-refresh-cw', color: 'error', variant: 'outline', onClick: reload }]"
+        :error="error"
+        @retry="reload"
       />
 
       <UTable
@@ -175,78 +244,99 @@ function selectedLabels(key, values) {
         :data="rows"
         :columns="columns"
         :loading="loading"
+        :on-select="onRowSelect"
         class="hidden shrink-0 md:block"
+        :ui="{ tr: 'data-[selectable=true]:cursor-pointer' }"
       >
         <template #line-header="{ column }">
           <UButton
             label="Lini produksi"
             color="neutral"
             variant="ghost"
-            :icon="{ asc: 'i-lucide-arrow-up', desc: 'i-lucide-arrow-down' }[column.getIsSorted()] ?? 'i-lucide-arrow-up-down'"
+            class="-mx-2.5"
+            :trailing-icon="{ asc: 'i-lucide-arrow-up-narrow-wide', desc: 'i-lucide-arrow-down-wide-narrow' }[column.getIsSorted()] ?? 'i-lucide-arrow-up-down'"
             @click="column.getToggleSortingHandler()?.($event)"
           />
         </template>
         <template #code-cell="{ row }">
           <ULink
-            v-if="config.resource === '/machines'"
-            :to="`/masterdata/machines/${row.original.id}`"
-            class="font-medium underline"
+            v-if="detailPath"
+            :to="detailPath(row.original)"
+            class="font-medium text-highlighted hover:underline"
+            @click.stop
           >
             {{ row.original.code }}
           </ULink>
-          <span v-else>{{ row.original.code }}</span>
+          <span v-else class="font-medium text-highlighted">{{ row.original.code }}</span>
+        </template>
+        <template #partNumber-cell="{ row }">
+          <span class="font-medium text-highlighted">{{ row.original.partNumber }}</span>
+        </template>
+        <template #name-cell="{ row }">
+          <UUser
+            v-if="isUsers"
+            :name="row.original.name"
+            :description="row.original.email"
+            :avatar="{ alt: row.original.name }"
+          />
+          <template v-else>
+            {{ row.original.name }}
+          </template>
         </template>
         <template #roleId-cell="{ row }">
-          {{ selectedLabel('roleId', row.original.roleId) }}
+          <UBadge :label="selectedLabel('roleId', row.original.roleId)" color="neutral" variant="outline" />
         </template>
-        <template #machineIds-cell="{ row }">
-          {{ selectedLabels('machineIds', row.original.machineIds) }}
-        </template>
-        <template #itemIds-cell="{ row }">
-          {{ selectedLabels('itemIds', row.original.itemIds) }}
+        <template v-for="field in relationFields" :key="field.key" #[`${field.key}-cell`]="{ row }">
+          <span v-if="!row.original[field.key]?.length">-</span>
+          <div v-else class="flex max-w-72 flex-wrap gap-1">
+            <UBadge
+              v-for="label in labelsOf(field.key, row.original[field.key]).slice(0, BADGE_LIMIT)"
+              :key="label"
+              :label="label"
+              color="neutral"
+              variant="outline"
+            />
+            <UTooltip
+              v-if="row.original[field.key].length > BADGE_LIMIT"
+              :text="labelsOf(field.key, row.original[field.key]).slice(BADGE_LIMIT).join(', ')"
+            >
+              <UBadge :label="`+${row.original[field.key].length - BADGE_LIMIT}`" color="neutral" variant="soft" />
+            </UTooltip>
+          </div>
         </template>
         <template v-for="field in enumFields" :key="field.key" #[`${field.key}-cell`]="{ row }">
           {{ display(field, row.original) }}
         </template>
         <template #isActive-cell="{ row }">
-          <USwitch
-            v-if="auth.can('masterdata:write')"
-            :model-value="row.original.isActive"
-            :label="row.original.isActive ? 'Aktif' : 'Nonaktif'"
-            :loading="togglingId === row.original.id"
-            :disabled="togglingId === row.original.id"
-            @update:model-value="value => toggleActive(row.original, value)"
-          />
-          <UBadge
-            v-else
-            :label="row.original.isActive ? 'Aktif' : 'Nonaktif'"
-            :color="row.original.isActive ? 'success' : 'neutral'"
-            variant="subtle"
-          />
+          <ActiveBadge :active="row.original.isActive" />
         </template>
 
         <template #actions-cell="{ row }">
-          <UButton
-            v-if="auth.can('masterdata:write')"
-            icon="i-lucide-pencil"
-            color="neutral"
-            variant="ghost"
-            :aria-label="`Ubah ${config.singular} ${row.original.name ?? row.original.partName ?? row.original.email}`"
-            @click="editor?.openEdit(row.original)"
-          />
+          <div v-if="rowMenu(row.original).length" @click.stop>
+            <UDropdownMenu :items="rowMenu(row.original)" :content="{ align: 'end' }">
+              <UButton
+                icon="i-lucide-ellipsis-vertical"
+                color="neutral"
+                variant="ghost"
+                size="sm"
+                :aria-label="`Menu ${config.singular} ${labelOf(row.original)}`"
+              />
+            </UDropdownMenu>
+          </div>
         </template>
 
         <template #empty>
           <UEmpty
             :icon="config.icon"
-            :title="search || filters.active !== ALL ? `Tidak ada ${config.title.toLowerCase()} yang cocok` : `Belum ada ${config.title.toLowerCase()}`"
-            description="Ubah kata kunci atau filter, atau tambahkan data baru."
+            :title="isFiltered ? `Tidak ada ${config.title.toLowerCase()} yang cocok` : `Belum ada ${config.title.toLowerCase()}`"
+            :description="isFiltered ? 'Ubah kata kunci atau filter.' : 'Data yang ditambahkan akan tampil di sini.'"
+            :actions="isFiltered ? [{ label: 'Atur ulang filter', icon: 'i-lucide-rotate-ccw', color: 'neutral', variant: 'outline', onClick: resetFilters }] : []"
             variant="naked"
           />
         </template>
       </UTable>
 
-      <!-- Ponsel: satu data satu kartu. Dua field pertama jadi judul, sisanya di bawah -->
+      <!-- Ponsel: satu data satu kartu -->
       <div v-if="!error" class="flex flex-col gap-3 md:hidden">
         <template v-if="loading && !rows.length">
           <USkeleton v-for="n in 4" :key="n" class="h-24" />
@@ -257,11 +347,19 @@ function selectedLabels(key, values) {
           :title="`Tidak ada ${config.title.toLowerCase()}`"
           variant="naked"
         />
-        <article v-for="row in rows" :key="row.id" class="flex flex-col gap-2 rounded-lg p-3 ring ring-default">
+        <UCard v-for="row in rows" :key="row.id" :ui="{ body: 'flex flex-col gap-3 p-4' }">
           <div class="flex items-start justify-between gap-2">
+            <UUser
+              v-if="isUsers"
+              :name="row.name"
+              :description="row.email"
+              :avatar="{ alt: row.name }"
+              class="min-w-0"
+            />
             <component
-              :is="config.resource === '/machines' ? 'RouterLink' : 'div'"
-              :to="config.resource === '/machines' ? `/masterdata/machines/${row.id}` : undefined"
+              :is="detailPath ? 'RouterLink' : 'div'"
+              v-else
+              :to="detailPath?.(row)"
               class="min-w-0"
             >
               <p class="truncate font-medium text-highlighted">
@@ -271,54 +369,42 @@ function selectedLabels(key, values) {
                 {{ display(cardFields[1], row) }}
               </p>
             </component>
-            <UButton
-              v-if="auth.can('masterdata:write')"
-              icon="i-lucide-pencil"
-              color="neutral"
-              variant="ghost"
-              :aria-label="`Ubah ${config.singular} ${row.name ?? row.partName ?? row.email}`"
-              @click="editor?.openEdit(row)"
-            />
+            <UDropdownMenu v-if="rowMenu(row).length" :items="rowMenu(row)" :content="{ align: 'end' }">
+              <UButton
+                icon="i-lucide-ellipsis-vertical"
+                color="neutral"
+                variant="ghost"
+                class="-me-2 -mt-1"
+                :aria-label="`Menu ${config.singular} ${labelOf(row)}`"
+              />
+            </UDropdownMenu>
           </div>
-          <dl v-if="cardFields.length > 2" class="grid gap-1 text-sm">
-            <div v-for="field in cardFields.slice(2)" :key="field.key" class="flex justify-between gap-4">
+          <dl class="grid gap-1.5 text-sm">
+            <div v-for="field in cardFields.slice(isUsers ? 1 : 2)" :key="field.key" class="flex justify-between gap-4">
               <dt class="shrink-0 text-muted">
                 {{ field.label }}
               </dt>
-              <dd class="min-w-0 text-right wrap-break-word">
+              <dd class="min-w-0 text-end wrap-break-word">
                 {{ display(field, row) }}
               </dd>
             </div>
+            <div class="flex items-center justify-between gap-4">
+              <dt class="text-muted">
+                Status
+              </dt>
+              <dd><ActiveBadge :active="row.isActive" /></dd>
+            </div>
           </dl>
-          <USwitch
-            v-if="auth.can('masterdata:write')"
-            :model-value="row.isActive"
-            :label="row.isActive ? 'Aktif' : 'Nonaktif'"
-            :loading="togglingId === row.id"
-            :disabled="togglingId === row.id"
-            @update:model-value="value => toggleActive(row, value)"
-          />
-          <UBadge
-            v-else
-            :label="row.isActive ? 'Aktif' : 'Nonaktif'"
-            :color="row.isActive ? 'success' : 'neutral'"
-            variant="subtle"
-            class="self-start"
-          />
-        </article>
+        </UCard>
       </div>
 
-      <div v-if="!error" class="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-default pt-4">
-        <p class="text-sm text-muted">
-          Total {{ meta.total }} {{ config.title.toLowerCase() }}
-        </p>
-        <UPagination
-          v-if="meta.total > meta.limit"
-          v-model:page="page"
-          :total="meta.total"
-          :items-per-page="meta.limit"
-        />
-      </div>
+      <ListFooter
+        v-if="!error"
+        v-model:page="page"
+        v-model:limit="limit"
+        :total="meta.total"
+        :noun="config.singular"
+      />
     </template>
   </UDashboardPanel>
 

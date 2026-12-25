@@ -9,15 +9,20 @@
  *   utils/formErrors.js       error API → pesan di bawah field form
  *   halaman ini               merangkai semuanya dengan komponen Nuxt UI
  */
-import { reactive, ref, useTemplateRef } from 'vue'
+import { computed, reactive, ref, useTemplateRef } from 'vue'
 import { z } from 'zod'
 import * as shiftsApi from '../../api/shifts'
+import { useConfirm } from '../../composables/useConfirm'
 import { ALL, useCrudList } from '../../composables/useCrudList'
 import { useAuthStore } from '../../stores/auth'
 import { isOvernight, shiftDurationMinutes } from '../../utils/date'
 import { formatMinutes } from '../../utils/format'
 import { setFormErrors } from '../../utils/formErrors'
-import FilterToolbar from '../../components/FilterToolbar.vue'
+import ActiveBadge from '../../components/ActiveBadge.vue'
+import ListFooter from '../../components/ListFooter.vue'
+import LoadError from '../../components/LoadError.vue'
+import PageNavbar from '../../components/PageNavbar.vue'
+import TimePicker from '../../components/TimePicker.vue'
 
 // Semua yang punya izin baca boleh membuka (diperiksa router/guards.js).
 // Tombol tulis diperiksa terpisah dengan auth.can('masterdata:write').
@@ -25,6 +30,7 @@ definePage({ meta: { title: 'Shift', permission: 'masterdata:read' } })
 
 const auth = useAuthStore()
 const toast = useToast()
+const confirm = useConfirm()
 
 // Error yang tidak bisa ditempelkan ke field tampil sebagai toast.
 // Untuk 403 FORBIDDEN, error.message = "Anda tidak berhak melakukan aksi ini".
@@ -41,7 +47,7 @@ function toastError(error, title) {
 // 1. Daftar
 // ---------------------------------------------------------------------------
 
-const { rows, meta, loading, error, reload, page, search, filters } = useCrudList(
+const { rows, meta, loading, error, reload, page, limit, search, filters } = useCrudList(
   shiftsApi.list,
   { filters: { active: ALL } }
 )
@@ -59,18 +65,22 @@ const columns = [
   { id: 'duration', header: 'Durasi' },
   { accessorKey: 'breakMinutes', header: 'Istirahat' },
   { accessorKey: 'isActive', header: 'Status' },
-  { id: 'actions', header: '' }
+  { id: 'actions', header: '', meta: { class: { td: 'text-end' } } }
 ]
 
+const isFiltered = computed(() => Boolean(search.value) || filters.active !== ALL)
+
+function resetFilters() {
+  search.value = ''
+  filters.active = ALL
+}
+
 // ---------------------------------------------------------------------------
-// 2. Nonaktifkan / aktifkan dari baris tabel
+// 2. Menu baris: ubah, nonaktifkan, aktifkan
 // ---------------------------------------------------------------------------
 
-// id baris yang sedang disimpan, untuk menampilkan loading pada switch-nya saja
-const togglingId = ref(null)
-
-async function toggleActive(shift, isActive) {
-  togglingId.value = shift.id
+// true bila berhasil; false membuat modal konfirmasi tetap terbuka
+async function setActive(shift, isActive) {
   try {
     const updated = await shiftsApi.setActive(shift.id, isActive)
     // Ganti satu baris tanpa mengubah array lama (tanpa mutasi)
@@ -80,12 +90,31 @@ async function toggleActive(shift, isActive) {
       color: 'success',
       icon: 'i-lucide-check'
     })
+    return true
   } catch (err) {
     // Contoh: mengaktifkan shift yang jamnya bentrok dengan shift aktif lain (409 SHIFT_OVERLAP)
     toastError(err, `Shift ${shift.name} gagal diubah`)
-  } finally {
-    togglingId.value = null
+    return false
   }
+}
+
+function rowMenu(shift) {
+  return [
+    [{ label: 'Ubah', icon: 'i-lucide-pencil', onSelect: () => openEdit(shift) }],
+    [shift.isActive
+      ? {
+          label: 'Nonaktifkan',
+          icon: 'i-lucide-circle-minus',
+          color: 'error',
+          onSelect: () => confirm({
+            title: `Nonaktifkan shift ${shift.name}?`,
+            description: 'Work order lama tetap tersimpan, tetapi shift ini tidak bisa dipilih lagi untuk work order baru.',
+            confirmLabel: 'Nonaktifkan',
+            action: () => setActive(shift, false)
+          })
+        }
+      : { label: 'Aktifkan', icon: 'i-lucide-circle-check', onSelect: () => setActive(shift, true) }]
+  ]
 }
 
 // ---------------------------------------------------------------------------
@@ -174,29 +203,26 @@ async function onSubmit(event) {
 <template>
   <UDashboardPanel id="shifts">
     <template #header>
-      <UDashboardNavbar title="Shift">
-        <template #leading>
-          <UDashboardSidebarCollapse />
-        </template>
+      <PageNavbar title="Shift">
+        <UButton
+          v-if="auth.can('masterdata:write')"
+          icon="i-lucide-plus"
+          label="Tambah shift"
+          aria-label="Tambah shift"
+          :ui="{ label: 'hidden sm:inline' }"
+          @click="openCreate"
+        />
+      </PageNavbar>
+    </template>
 
-        <template #right>
-          <UButton
-            v-if="auth.can('masterdata:write')"
-            icon="i-lucide-plus"
-            label="Tambah shift"
-            aria-label="Tambah shift"
-            :ui="{ label: 'hidden sm:inline' }"
-            @click="openCreate"
-          />
-        </template>
-      </UDashboardNavbar>
-
-      <FilterToolbar>
+    <template #body>
+      <div class="flex flex-wrap items-center gap-2">
         <UInput
           v-model="search"
           icon="i-lucide-search"
           placeholder="Cari nama shift…"
-          class="w-full sm:w-64"
+          aria-label="Cari shift"
+          class="w-full sm:w-72"
         />
         <USelect
           v-model="filters.active"
@@ -204,19 +230,22 @@ async function onSubmit(event) {
           aria-label="Filter status"
           class="min-w-0 flex-1 sm:w-40 sm:flex-none"
         />
-      </FilterToolbar>
-    </template>
+        <UButton
+          v-if="isFiltered"
+          label="Atur ulang"
+          icon="i-lucide-rotate-ccw"
+          color="neutral"
+          variant="ghost"
+          @click="resetFilters"
+        />
+      </div>
 
-    <template #body>
       <!-- Keadaan gagal: pesan yang bisa dipahami + tombol coba lagi -->
-      <UAlert
+      <LoadError
         v-if="error"
-        color="error"
-        variant="subtle"
-        icon="i-lucide-circle-alert"
         title="Daftar shift gagal dimuat"
-        :description="error.message"
-        :actions="[{ label: 'Coba lagi', icon: 'i-lucide-refresh-cw', color: 'error', variant: 'outline', onClick: reload }]"
+        :error="error"
+        @retry="reload"
       />
 
       <!-- Keadaan memuat ditangani UTable lewat prop loading -->
@@ -227,6 +256,10 @@ async function onSubmit(event) {
         :loading="loading"
         class="hidden shrink-0 md:block"
       >
+        <template #name-cell="{ row }">
+          <span class="font-medium text-highlighted">{{ row.original.name }}</span>
+        </template>
+
         <template #time-cell="{ row }">
           <span class="tabular-nums">{{ row.original.startTime }}–{{ row.original.endTime }}</span>
         </template>
@@ -249,40 +282,27 @@ async function onSubmit(event) {
         </template>
 
         <template #isActive-cell="{ row }">
-          <!-- Status selalu ditulis dengan teks, tidak hanya warna switch -->
-          <USwitch
-            v-if="auth.can('masterdata:write')"
-            :model-value="row.original.isActive"
-            :label="row.original.isActive ? 'Aktif' : 'Nonaktif'"
-            :loading="togglingId === row.original.id"
-            :disabled="togglingId === row.original.id"
-            @update:model-value="value => toggleActive(row.original, value)"
-          />
-          <UBadge
-            v-else
-            :label="row.original.isActive ? 'Aktif' : 'Nonaktif'"
-            :color="row.original.isActive ? 'success' : 'neutral'"
-            variant="subtle"
-          />
+          <ActiveBadge :active="row.original.isActive" />
         </template>
 
         <template #actions-cell="{ row }">
-          <UButton
-            v-if="auth.can('masterdata:write')"
-            icon="i-lucide-pencil"
-            color="neutral"
-            variant="ghost"
-            :aria-label="`Ubah shift ${row.original.name}`"
-            @click="openEdit(row.original)"
-          />
+          <UDropdownMenu v-if="auth.can('masterdata:write')" :items="rowMenu(row.original)" :content="{ align: 'end' }">
+            <UButton
+              icon="i-lucide-ellipsis-vertical"
+              color="neutral"
+              variant="ghost"
+              size="sm"
+              :aria-label="`Menu shift ${row.original.name}`"
+            />
+          </UDropdownMenu>
         </template>
 
         <!-- Keadaan kosong: bedakan antara belum ada data dan hasil pencarian kosong -->
         <template #empty>
           <UEmpty
             icon="i-lucide-clock"
-            :title="search || filters.active !== ALL ? 'Tidak ada shift yang cocok' : 'Belum ada shift'"
-            :description="search || filters.active !== ALL ? 'Ubah kata kunci atau filter status.' : 'Shift yang ditambahkan akan tampil di sini.'"
+            :title="isFiltered ? 'Tidak ada shift yang cocok' : 'Belum ada shift'"
+            :description="isFiltered ? 'Ubah kata kunci atau filter status.' : 'Shift yang ditambahkan akan tampil di sini.'"
             variant="naked"
           />
         </template>
@@ -299,8 +319,8 @@ async function onSubmit(event) {
           title="Tidak ada shift"
           variant="naked"
         />
-        <article v-for="shift in rows" :key="shift.id" class="flex flex-col gap-2 rounded-lg p-3 ring ring-default">
-          <div class="flex items-start justify-between gap-2">
+        <UCard v-for="shift in rows" :key="shift.id" :ui="{ body: 'flex items-start justify-between gap-2 p-4' }">
+          <div class="flex flex-col items-start gap-2">
             <div>
               <p class="font-medium text-highlighted">
                 {{ shift.name }}
@@ -309,44 +329,27 @@ async function onSubmit(event) {
                 {{ shift.startTime }}–{{ shift.endTime }} WIB · {{ formatMinutes(shiftDurationMinutes(shift.startTime, shift.endTime)) }} · istirahat {{ formatMinutes(shift.breakMinutes) }}
               </p>
             </div>
+            <ActiveBadge :active="shift.isActive" />
+          </div>
+          <UDropdownMenu v-if="auth.can('masterdata:write')" :items="rowMenu(shift)" :content="{ align: 'end' }">
             <UButton
-              v-if="auth.can('masterdata:write')"
-              icon="i-lucide-pencil"
+              icon="i-lucide-ellipsis-vertical"
               color="neutral"
               variant="ghost"
-              :aria-label="`Ubah shift ${shift.name}`"
-              @click="openEdit(shift)"
+              class="-me-2 -mt-1"
+              :aria-label="`Menu shift ${shift.name}`"
             />
-          </div>
-          <USwitch
-            v-if="auth.can('masterdata:write')"
-            :model-value="shift.isActive"
-            :label="shift.isActive ? 'Aktif' : 'Nonaktif'"
-            :loading="togglingId === shift.id"
-            :disabled="togglingId === shift.id"
-            @update:model-value="value => toggleActive(shift, value)"
-          />
-          <UBadge
-            v-else
-            :label="shift.isActive ? 'Aktif' : 'Nonaktif'"
-            :color="shift.isActive ? 'success' : 'neutral'"
-            variant="subtle"
-            class="self-start"
-          />
-        </article>
+          </UDropdownMenu>
+        </UCard>
       </div>
 
-      <div v-if="!error" class="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-default pt-4">
-        <p class="text-sm text-muted">
-          Total {{ meta.total }} shift
-        </p>
-        <UPagination
-          v-if="meta.total > meta.limit"
-          v-model:page="page"
-          :total="meta.total"
-          :items-per-page="meta.limit"
-        />
-      </div>
+      <ListFooter
+        v-if="!error"
+        v-model:page="page"
+        v-model:limit="limit"
+        :total="meta.total"
+        noun="shift"
+      />
     </template>
   </UDashboardPanel>
 
@@ -354,9 +357,12 @@ async function onSubmit(event) {
     v-model:open="modalOpen"
     :title="editingId === null ? 'Tambah shift' : 'Ubah shift'"
     description="Jam ditulis dalam WIB. Shift lintas tengah malam boleh, misalnya 22:00–06:00."
+    :ui="{ footer: 'justify-end' }"
   >
     <template #body>
+      <!-- Tombol Simpan ada di kaki modal; atribut form="shift-form" menghubungkannya -->
       <UForm
+        id="shift-form"
         ref="form"
         :schema="schema"
         :state="state"
@@ -369,10 +375,10 @@ async function onSubmit(event) {
 
         <div class="grid grid-cols-2 gap-4">
           <UFormField label="Jam mulai" name="startTime" required>
-            <UInput v-model="state.startTime" type="time" class="w-full" />
+            <TimePicker v-model="state.startTime" class="w-full" />
           </UFormField>
           <UFormField label="Jam selesai" name="endTime" required>
-            <UInput v-model="state.endTime" type="time" class="w-full" />
+            <TimePicker v-model="state.endTime" class="w-full" />
           </UFormField>
         </div>
 
@@ -384,17 +390,21 @@ async function onSubmit(event) {
             class="w-40"
           />
         </UFormField>
-
-        <div class="flex justify-end gap-2">
-          <UButton
-            label="Batal"
-            color="neutral"
-            variant="outline"
-            @click="modalOpen = false"
-          />
-          <UButton type="submit" label="Simpan" :loading="saving" />
-        </div>
       </UForm>
+    </template>
+    <template #footer>
+      <UButton
+        label="Batal"
+        color="neutral"
+        variant="outline"
+        @click="modalOpen = false"
+      />
+      <UButton
+        type="submit"
+        form="shift-form"
+        label="Simpan"
+        :loading="saving"
+      />
     </template>
   </UModal>
 </template>

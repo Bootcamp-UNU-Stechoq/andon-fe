@@ -1,9 +1,10 @@
 <script setup>
 /*
- * Kerangka halaman laporan analitik: judul, tombol ekspor, filter bersama,
- * lalu empat keadaan isi laporan.
+ * Kerangka halaman laporan analitik: judul, tombol unduh, tab antar laporan,
+ * filter bersama, lalu empat keadaan isi laporan. Filter ikut terbawa saat
+ * pindah tab (store sharedFilter).
  *
- *   error   → UAlert merah dengan tombol "Coba lagi" (emit retry)
+ *   error   → LoadError merah dengan tombol "Coba lagi" (emit retry)
  *   loading → kerangka abu-abu, hanya saat belum ada data sama sekali
  *             (termasuk jeda debounce 400 ms pertama); saat filter berubah,
  *             data lama tetap tampil dan grafik menampilkan animasi memuat
@@ -18,7 +19,8 @@
  *     …isi laporan…
  *   </ReportPanel>
  */
-import FilterToolbar from '../FilterToolbar.vue'
+import LoadError from '../LoadError.vue'
+import PageNavbar from '../PageNavbar.vue'
 
 defineProps({
   id: { type: String, required: true },
@@ -35,41 +37,45 @@ defineProps({
 defineEmits(['retry'])
 
 const filter = defineModel('filter', { type: Object, required: true })
+
+const REPORTS = [
+  { label: 'Produktivitas', icon: 'i-lucide-package', to: '/analytics/productivity' },
+  { label: 'Pareto defect', icon: 'i-lucide-octagon-x', to: '/analytics/defects' },
+  { label: 'Downtime', icon: 'i-lucide-timer-off', to: '/analytics/downtime' },
+  { label: 'OEE', icon: 'i-lucide-gauge', to: '/analytics/oee' }
+]
 </script>
 
 <template>
   <UDashboardPanel :id="id">
     <template #header>
-      <UDashboardNavbar :title="title">
-        <template #leading>
-          <UDashboardSidebarCollapse />
-        </template>
+      <PageNavbar :title="title">
+        <slot name="actions" />
+      </PageNavbar>
 
-        <template #right>
-          <slot name="actions" />
-        </template>
-      </UDashboardNavbar>
-
-      <FilterToolbar>
-        <ReportFilterBar v-model="filter" :error="filterError" :group-by="groupBy" />
-      </FilterToolbar>
+      <UDashboardToolbar>
+        <UNavigationMenu
+          :items="REPORTS"
+          highlight
+          aria-label="Laporan"
+          class="-mx-1"
+          :ui="{ item: 'shrink-0' }"
+        />
+      </UDashboardToolbar>
     </template>
 
     <template #body>
-      <UAlert
+      <ReportFilterBar v-model="filter" :error="filterError" :group-by="groupBy" />
+
+      <LoadError
         v-if="error"
-        color="error"
-        variant="subtle"
-        icon="i-lucide-circle-alert"
         title="Laporan gagal dimuat"
-        :description="error.message"
-        :actions="[{ label: 'Coba lagi', icon: 'i-lucide-refresh-cw', color: 'error', variant: 'outline', onClick: () => $emit('retry') }]"
+        :error="error"
+        @retry="$emit('retry')"
       />
 
-      <div v-else-if="!hasData && !filterError" class="flex flex-col gap-4" aria-busy="true">
-        <div class="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-          <USkeleton v-for="n in 4" :key="n" class="h-24" />
-        </div>
+      <div v-else-if="!hasData && !filterError" class="flex flex-col gap-4 sm:gap-6" aria-busy="true">
+        <KpiGrid loading />
         <USkeleton class="h-80" />
       </div>
 

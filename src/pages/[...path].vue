@@ -1,6 +1,7 @@
 <script setup>
 // Semua alamat yang tidak dikenal. Pengguna yang belum login diarahkan ke
 // halaman login lebih dulu oleh router/guards.js.
+import PageNavbar from '../components/PageNavbar.vue'
 import { useAuthStore } from '../stores/auth'
 
 definePage({ meta: { title: 'Halaman tidak ditemukan' } })
@@ -11,22 +12,24 @@ const auth = useAuthStore()
 <template>
   <UDashboardPanel id="not-found">
     <template #header>
-      <UDashboardNavbar title="Halaman tidak ditemukan">
-        <template #leading>
-          <UDashboardSidebarCollapse />
-        </template>
-      </UDashboardNavbar>
+      <PageNavbar title="Halaman tidak ditemukan" />
     </template>
 
     <template #body>
-      <UEmpty
-        icon="i-lucide-map-pin-off"
-        title="Alamat ini tidak ada"
-        :description="`Tidak ada halaman di ${$route.path}. Periksa kembali tautannya.`"
-        :actions="[{ label: 'Ke halaman awal', to: auth.homePath, icon: 'i-lucide-arrow-left' }]"
-        variant="naked"
-        class="my-auto"
-      />
+      <UError
+        :error="{ statusCode: 404, statusMessage: 'Halaman tidak ditemukan', message: `Tidak ada halaman di ${$route.path}. Periksa kembali tautannya.` }"
+        class="min-h-0 flex-1"
+      >
+        <!-- Bukan prop `clear`: tombol bawaannya memakai clearError milik Nuxt -->
+        <template #links>
+          <UButton
+            :to="auth.homePath"
+            label="Ke halaman awal"
+            icon="i-lucide-arrow-left"
+            size="lg"
+          />
+        </template>
+      </UError>
     </template>
   </UDashboardPanel>
 </template>

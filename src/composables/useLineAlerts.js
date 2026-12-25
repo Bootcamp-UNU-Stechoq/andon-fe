@@ -1,5 +1,6 @@
 import { onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
+import { useAttentionStore } from '../stores/attention'
 import { useAuthStore } from '../stores/auth'
 import { acquireSocket, releaseSocket } from '../realtime/socket'
 
@@ -13,9 +14,11 @@ export function useLineAlerts() {
 
   const toast = useToast()
   const router = useRouter()
+  const attention = useAttentionStore()
   const socket = acquireSocket('/andon')
 
   function onAlert(alert) {
+    attention.refresh() // lonceng di bilah judul
     toast.add({
       // Satu mesin satu toast: kejadian beruntun tidak menumpuk
       id: `alert-${alert.machineCode}`,

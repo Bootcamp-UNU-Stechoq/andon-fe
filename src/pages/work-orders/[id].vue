@@ -10,19 +10,22 @@ import { computed, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import * as workOrdersApi from '../../api/workOrders'
 import * as andonApi from '../../api/andon'
-import { useApprovalsStore } from '../../stores/approvals'
+import { useAttentionStore } from '../../stores/attention'
 import { useAuthStore } from '../../stores/auth'
-import { WO_HISTORY_ACTIONS, availableActions, getWoStatus } from '../../config/workOrder'
+import { WO_HISTORY_ACTIONS, WO_STATUS, availableActions, getWoStatus } from '../../config/workOrder'
 import { formatDateOnly, formatWib } from '../../utils/date'
 import { formatNumber } from '../../utils/format'
 import ForceFinishModal from '../../components/ForceFinishModal.vue'
+import LoadError from '../../components/LoadError.vue'
+import PageNavbar from '../../components/PageNavbar.vue'
 import ReasonModal from '../../components/ReasonModal.vue'
+import WoStatusBadge from '../../components/WoStatusBadge.vue'
 
 definePage({ meta: { title: 'Detail work order', permission: 'workorder:read' } })
 
 const route = useRoute()
 const auth = useAuthStore()
-const approvals = useApprovalsStore()
+const attention = useAttentionStore()
 const toast = useToast()
 
 const workOrder = ref(null)
@@ -63,7 +66,6 @@ watch(() => route.params.id, (id) => {
   if (id) load(id)
 }, { immediate: true })
 
-const status = computed(() => getWoStatus(workOrder.value?.status))
 const actions = computed(() => (workOrder.value ? availableActions(workOrder.value.status, auth.can) : []))
 
 const fields = computed(() => {
@@ -81,8 +83,24 @@ const fields = computed(() => {
   ]
 })
 
+// Alur normal WO. Ditolak dan dibatalkan keluar dari alur, jadi tidak
+// digambar sebagai langkah; keduanya dijelaskan di atas kartu.
+const FLOW = ['DRAFT', 'WAITING_APPROVAL', 'APPROVED', 'IN_PROGRESS', 'FINISHED']
+const steps = FLOW.map(value => ({ value, title: WO_STATUS[value].label, icon: WO_STATUS[value].icon }))
+const inFlow = computed(() => FLOW.includes(workOrder.value?.status))
+
 // Riwayat dari yang terbaru di atas; BE mengirim urut dari yang terlama
-const history = computed(() => (workOrder.value?.history ?? []).toReversed())
+const history = computed(() => (workOrder.value?.history ?? []).toReversed().map((entry) => {
+  const to = getWoStatus(entry.toStatus)
+  return {
+    value: entry.id,
+    icon: to.icon,
+    title: WO_HISTORY_ACTIONS[entry.action] ?? entry.action,
+    date: `${formatWib(entry.createdAt)} WIB · ${entry.user?.name ?? 'Sistem'}`,
+    transition: entry.fromStatus ? `${getWoStatus(entry.fromStatus).label} → ${to.label}` : to.label,
+    reason: entry.reason
+  }
+}))
 
 // ---------------------------------------------------------------------------
 // Aksi
@@ -106,7 +124,7 @@ async function runAction(action, reason) {
   try {
     const updated = await workOrdersApi.runAction(workOrder.value.id, action.key, action.needsReason ? reason : undefined)
     reasonOpen.value = false
-    approvals.refresh()
+    attention.refresh()
     toast.add({ title: `${updated.number}: ${getWoStatus(updated.status).label}`, color: 'success', icon: 'i-lucide-check' })
     // Respons aksi tidak membawa riwayat; muat ulang detail agar riwayat ikut bertambah
     await load(updated.id)
@@ -122,124 +140,149 @@ async function runAction(action, reason) {
 <template>
   <UDashboardPanel id="work-order-detail">
     <template #header>
-      <UDashboardNavbar :title="workOrder?.number ?? 'Work order'">
-        <template #leading>
-          <UDashboardSidebarCollapse />
-          <UButton
-            to="/work-orders"
-            icon="i-lucide-arrow-left"
-            color="neutral"
-            variant="ghost"
-            aria-label="Kembali ke daftar work order"
-          />
+      <PageNavbar :title="workOrder?.number ?? 'Work order'" back="/work-orders" back-label="Kembali ke daftar work order">
+        <template v-if="workOrder" #trailing>
+          <WoStatusBadge :status="workOrder.status" class="hidden sm:inline-flex" />
         </template>
-      </UDashboardNavbar>
+      </PageNavbar>
     </template>
 
     <template #body>
-      <UAlert
-        v-if="error"
-        color="error"
-        variant="subtle"
-        icon="i-lucide-circle-alert"
-        :title="error.code === 'NOT_FOUND' ? 'Work order tidak ditemukan' : 'Work order gagal dimuat'"
+      <UEmpty
+        v-if="error?.code === 'NOT_FOUND'"
+        icon="i-lucide-clipboard-x"
+        title="Work order tidak ditemukan"
         :description="error.message"
-        :actions="error.code === 'NOT_FOUND' ? [] : [{ label: 'Coba lagi', icon: 'i-lucide-refresh-cw', color: 'error', variant: 'outline', onClick: () => load(route.params.id) }]"
+        :actions="[{ label: 'Ke daftar work order', to: '/work-orders', icon: 'i-lucide-arrow-left' }]"
+        variant="naked"
+        class="my-auto"
+      />
+      <LoadError
+        v-else-if="error"
+        title="Work order gagal dimuat"
+        :error="error"
+        :loading="loading"
+        @retry="load(route.params.id)"
       />
 
-      <div v-else-if="loading && !workOrder" class="flex flex-col gap-3">
-        <USkeleton class="h-8 w-64" />
-        <USkeleton class="h-40 w-full" />
+      <div v-else-if="loading && !workOrder" class="flex flex-col gap-4 sm:gap-6" aria-busy="true">
+        <USkeleton class="h-24" />
+        <div class="grid gap-4 sm:gap-6 xl:grid-cols-3">
+          <USkeleton class="h-56 xl:col-span-2" />
+          <USkeleton class="h-56" />
+        </div>
       </div>
 
       <template v-else-if="workOrder">
-        <div class="flex flex-wrap items-center gap-3">
-          <UBadge
-            :label="status.label"
-            :color="status.color"
-            variant="subtle"
-            size="lg"
-          />
-          <span v-if="workOrder.statusReason" class="text-muted">
-            Alasan: {{ workOrder.statusReason }}
-          </span>
-          <div v-if="actions.length || (running && auth.can('workorder:approve'))" class="flex w-full flex-wrap gap-2 sm:ms-auto sm:w-auto">
-            <UButton
-              v-if="running && auth.can('workorder:approve')"
-              label="Akhiri paksa shift"
-              icon="i-lucide-flag"
-              color="warning"
-              variant="soft"
-              :disabled="busy"
-              @click="finishOpen = true"
-            />
-            <UButton
-              v-for="action in actions"
-              :key="action.key"
-              :label="action.label"
-              variant="soft"
-              :color="action.needsReason ? 'error' : 'primary'"
-              :disabled="busy"
-              @click="onAction(action)"
-            />
-          </div>
-        </div>
+        <!-- Langkah hanya penunjuk posisi, bukan tombol pindah status -->
+        <UStepper
+          v-if="inFlow"
+          :model-value="workOrder.status"
+          :items="steps"
+          size="sm"
+          class="pointer-events-none"
+          :ui="{ title: 'hidden sm:block', trigger: 'cursor-default' }"
+          aria-label="Alur work order"
+          inert
+        />
+        <UAlert
+          v-else
+          :color="workOrder.status === 'REJECTED' ? 'error' : 'neutral'"
+          variant="subtle"
+          :icon="getWoStatus(workOrder.status).icon"
+          :title="`Work order ${getWoStatus(workOrder.status).label.toLowerCase()}`"
+          :description="workOrder.statusReason ? `Alasan: ${workOrder.statusReason}` : undefined"
+        />
 
         <UAlert
           v-if="running"
-          color="info"
+          color="success"
           variant="subtle"
           icon="i-lucide-activity"
           :title="`Sedang dikerjakan di ${running.machine.code}: ${formatNumber(running.session.output)} dari ${formatNumber(workOrder.plannedQty)} pcs`"
-          :description="`${running.session.operatorName ?? 'Tanpa operator'} · mulai ${formatWib(running.session.startedAt, 'dd MMM HH:mm')} WIB${running.session.overdue ? ' · lewat jam shift' : ''}`"
-          :actions="[{ label: 'Buka Andon', to: `/andon/${running.machine.code}`, color: 'info', variant: 'outline' }]"
-        />
-
-        <UCard>
-          <dl class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <div v-for="field in fields" :key="field.label">
-              <dt class="text-sm text-muted">
-                {{ field.label }}
-              </dt>
-              <dd class="font-medium text-highlighted">
-                {{ field.value }}
-              </dd>
-            </div>
-          </dl>
-        </UCard>
-
-        <UCard>
-          <template #header>
-            <h2 class="font-semibold text-highlighted">
-              Riwayat status
-            </h2>
+          :actions="[{ label: 'Buka Andon', to: `/andon/${running.machine.code}`, icon: 'i-lucide-monitor', color: 'neutral', variant: 'outline' }]"
+          orientation="horizontal"
+        >
+          <template #description>
+            {{ running.session.operatorName ?? 'Tanpa operator' }} · mulai {{ formatWib(running.session.startedAt, 'dd MMM HH:mm') }} WIB{{ running.session.overdue ? ' · lewat jam shift' : '' }}
+            <UProgress
+              :model-value="Math.min(running.session.output, workOrder.plannedQty)"
+              :max="workOrder.plannedQty"
+              color="success"
+              size="sm"
+              class="mt-2 max-w-md"
+              aria-label="Output dibanding rencana"
+            />
           </template>
+        </UAlert>
 
-          <p v-if="!history.length" class="text-muted">
-            Belum ada riwayat.
-          </p>
-          <ol v-else class="flex flex-col gap-4">
-            <li v-for="entry in history" :key="entry.id" class="flex flex-col gap-1 border-s-2 border-default ps-4">
-              <div class="flex flex-wrap items-center gap-2">
-                <span class="font-medium text-highlighted">{{ WO_HISTORY_ACTIONS[entry.action] ?? entry.action }}</span>
-                <span v-if="entry.fromStatus" class="text-sm text-muted">
-                  {{ getWoStatus(entry.fromStatus).label }} → {{ getWoStatus(entry.toStatus).label }}
-                </span>
-                <UBadge
-                  v-else
-                  :label="getWoStatus(entry.toStatus).label"
-                  :color="getWoStatus(entry.toStatus).color"
-                  variant="subtle"
-                  size="sm"
+        <div class="grid items-start gap-4 sm:gap-6 xl:grid-cols-3">
+          <UCard class="xl:col-span-2">
+            <!-- Di ponsel statusnya di sini, agar nomor WO di bilah judul tidak terpotong -->
+            <template #header>
+              <div class="flex items-center justify-between gap-2">
+                <h2 class="font-semibold text-highlighted">
+                  Rincian
+                </h2>
+                <WoStatusBadge :status="workOrder.status" class="sm:hidden" />
+              </div>
+            </template>
+            <dl class="grid gap-x-6 gap-y-5 sm:grid-cols-2">
+              <div v-for="field in fields" :key="field.label">
+                <dt class="text-sm text-muted">
+                  {{ field.label }}
+                </dt>
+                <dd class="font-medium text-highlighted">
+                  {{ field.value }}
+                </dd>
+              </div>
+            </dl>
+
+            <template v-if="actions.length || (running && auth.can('workorder:approve'))" #footer>
+              <div class="flex flex-wrap gap-2">
+                <UButton
+                  v-for="action in actions"
+                  :key="action.key"
+                  :label="action.label"
+                  :icon="action.icon"
+                  :variant="action.needsReason ? 'soft' : 'solid'"
+                  :color="action.needsReason ? 'error' : 'primary'"
+                  :disabled="busy"
+                  @click="onAction(action)"
+                />
+                <UButton
+                  v-if="running && auth.can('workorder:approve')"
+                  label="Akhiri paksa shift"
+                  icon="i-lucide-flag"
+                  color="neutral"
+                  variant="outline"
+                  class="sm:ms-auto"
+                  :disabled="busy"
+                  @click="finishOpen = true"
                 />
               </div>
-              <span class="text-sm text-muted">
-                {{ formatWib(entry.createdAt) }} WIB · {{ entry.user?.name ?? 'Sistem' }}
-              </span>
-              <span v-if="entry.reason" class="text-sm">Alasan: {{ entry.reason }}</span>
-            </li>
-          </ol>
-        </UCard>
+            </template>
+          </UCard>
+
+          <UCard title="Riwayat status">
+            <UTimeline
+              v-if="history.length"
+              :items="history"
+              :default-value="history[0].value"
+              size="xs"
+            >
+              <template #description="{ item }">
+                <p>{{ item.transition }}</p>
+                <p v-if="item.reason" class="mt-1 text-default">
+                  “{{ item.reason }}”
+                </p>
+              </template>
+            </UTimeline>
+            <p v-else class="text-sm text-muted">
+              Belum ada riwayat.
+            </p>
+          </UCard>
+        </div>
       </template>
     </template>
   </UDashboardPanel>
@@ -249,6 +292,7 @@ async function runAction(action, reason) {
   <ReasonModal
     v-model:open="reasonOpen"
     :title="`${pendingAction?.label ?? ''} ${workOrder?.number ?? ''}`"
+    :confirm-label="pendingAction?.label"
     :loading="busy"
     @confirm="reason => runAction(pendingAction, reason)"
   />

@@ -41,9 +41,14 @@ function pick(id) {
         :title="error"
         class="mb-4"
       />
-      <p v-else-if="!loading && !options.length" class="text-lg text-muted">
-        Belum ada data aktif di masterdata.
-      </p>
+      <UEmpty
+        v-else-if="!loading && !options.length"
+        icon="i-lucide-list-x"
+        title="Belum ada data aktif di masterdata"
+        description="Hubungi admin untuk menambahkannya."
+        variant="naked"
+        size="lg"
+      />
       <div class="grid grid-cols-2 gap-3 md:grid-cols-3">
         <UButton
           v-for="option in options"

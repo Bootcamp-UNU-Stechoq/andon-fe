@@ -68,14 +68,14 @@ Halaman `/contoh/*` dan `/latihan/*` hanya ada saat `pnpm dev`, tidak ikut `pnpm
 | URL | Pola | Izin | Pertemuan |
 | --- | --- | --- | --- |
 | `/` | Beranda sesuai izin. Supervisor dan Admin: produksi hari ini, hal yang perlu tindakan (mesin berhenti, shift lupa ditutup, WO menunggu), keadaan mesin, OEE 7 hari. Operator: shift berjalan dan WO siap | login | P12 |
-| `/login` | UForm + Zod, error dari API, kembali ke `?redirect=` | publik | P05 |
+| `/login` | UAuthForm + Zod, error dari API, kembali ke `?redirect=` | publik | P05 |
 | `/masterdata/{machines,items,abnormalities,production-setups,defects,roles}` | Daftar, cari, filter status, serta tambah, ubah, dan nonaktifkan untuk Admin | `masterdata:read` | P05 |
 | `/masterdata/users` | Daftar dan kelola pengguna, NIK, peran, dan penugasan mesin | `user:read` | P05 |
 | `/masterdata/shifts` | **CRUD acuan**: daftar, cari, filter, paginasi, tambah/ubah, nonaktifkan, error 400/409 per field | `masterdata:read` | P05–P06 |
 | `/masterdata/machines/:id` | Detail relasi mesin–item dan form ubah yang dipakai bersama daftar mesin | `masterdata:read` | P03 |
 | `/latihan/counter` | Penghitung latihan dengan judul dari mesin yang dipilih di detail | `masterdata:read` | P03 |
 | `/contoh/antrean` | Start shift (REST), Shoot dan abnormality lewat Socket.IO dengan antrean `localStorage` | `production:operate` | P06–P07 |
-| `/plans/upload` | Unggah rencana bulanan dua langkah: pratinjau per baris, simpan terkunci bila ada baris bermasalah | `workorder:write` | P06 |
+| `/plans/upload` | Unggah rencana bulanan bertahap (`UStepper`): pilih berkas atau unduh templat, periksa per baris, simpan; simpan terkunci bila ada baris bermasalah | `workorder:write` | P06 |
 | `/work-orders` | Daftar WO, tambah draft manual, badge status, aksi sesuai status dan izin, `ReasonModal` untuk tolak/batal, bentuk WO dari rencana, ajukan/setujui banyak WO sekaligus (P12) | `workorder:read` | P06 |
 | `/work-orders/1` | Detail WO, riwayat status, dan akhiri paksa shift (P12) | `workorder:read` | P06 |
 | `/playground` | Operator Playground di layout kiosk: pilih WO atau lanjutkan shift terbuka, start shift, Shoot dan auto-shoot lewat antrean, abnormality/break/dandori (`ReasonPicker`), input NG (`NgModal`), panel ringkasan, finish shift terkunci selama antrean belum kosong; `?debug=1` menampilkan panel debug | `production:operate` | P06–P07 |
@@ -85,7 +85,9 @@ Halaman `/contoh/*` dan `/latihan/*` hanya ada saat `pnpm dev`, tidak ikut `pnpm
 | `/latihan/grafik` | Pemanasan ECharts P09: bar chart reaktif, mode gelap, contoh grafik Planning | login | P09 |
 | `/contoh/grafik` | Galeri `ChartBase`: produktivitas, Pareto, downtime, Planning | login | P09–P10 |
 | `/analytics` | Pintu masuk empat laporan analitik | `analytics:read` | P10 |
-| `/analytics/productivity`, `/defects`, `/downtime`, `/oee` | Filter bersama tersinkron URL (+ store), KpiCard, grafik dengan drill-down (USlideover berhalaman), rincian OEE per sesi, unduh PNG dan Excel | `analytics:read` | P10 |
+| `/analytics/productivity`, `/defects`, `/downtime`, `/oee` | Filter bersama tersinkron URL (+ store), tab antar laporan, KpiCard, grafik dengan drill-down (USlideover berhalaman), rincian OEE per sesi, unduh PNG dan Excel | `analytics:read` | P10 |
+
+Pintasan papan ketik di halaman ber-sidebar: `Ctrl`/`⌘` `K` mencari halaman dan nomor WO, `N` membuka "Perlu tindakan", `G` lalu `B`/`W`/`A`/`O` ke Beranda, Work order, Andon, dan OEE.
 
 Cara menguji antrean dan Andon bersamaan: login sebagai `operator@contoh.id` dan buka `/contoh/antrean`, lalu buka `/andon/MC-01?debug=1` di **jendela penyamaran (incognito)** dengan akun `display@contoh.id`. Jendela biasa tidak bisa dipakai karena token disimpan di `localStorage` dan berlaku untuk semua tab.
 
@@ -127,7 +129,7 @@ src/
     shifts.js         endpoint shift: ACUAN untuk 7 masterdata lainnya
     shiftSessions.js  start shift, finish shift, lapor NG, akhiri paksa
     workOrders.js     work order + aksi status; toWorkOrder meratakan bentuk BE
-    monthlyPlans.js   pratinjau dan simpan rencana bulanan (FormData)
+    monthlyPlans.js   templat, pratinjau, dan simpan rencana bulanan (FormData)
     reports.js        laporan Analytics
     lookups.js        pilihan dropdown
     dashboard.js, andon.js, audit.js   ringkasan Beranda, papan mesin, riwayat perubahan (P12)
@@ -136,15 +138,20 @@ src/
   assets/css/         CSS global (Tailwind CSS v4 + Nuxt UI)
   components/
     ChartBase.vue     pembungkus grafik ECharts, ikut mode terang/gelap
-    KpiCard.vue       kartu angka KPI dengan target dan arah perubahan
+    PageNavbar.vue    bilah judul semua halaman ber-sidebar: kembali, aksi, lonceng "Perlu tindakan"
+    LoadError.vue, ListFooter.vue   pesan gagal + coba lagi; jumlah baris dan paginasi
+    DatePicker.vue, TimePicker.vue, MonthPicker.vue   isian tanggal, jam, bulan (nilai teks WIB)
+    ConfirmModal.vue  konfirmasi, dipanggil lewat useConfirm()
+    AttentionSlideover.vue, AttentionList.vue   panel dan daftar "Perlu tindakan"
+    MasterdataCrud.vue, MasterdataForm.vue   daftar dan form tujuh masterdata
+    WoStatusBadge.vue, ActiveBadge.vue   status WO; aktif/nonaktif
+    analytics/        ReportPanel, ReportFilterBar, DateRangeFilter, KpiGrid + KpiCard, ExportMenu, DrilldownSlideover, OeeBreakdown
     KioskClock.vue    jam WIB di bilah layout kiosk
     andon/            LiveBanner, HourlyTable, serta OverviewBoard dan MachineCard (papan seluruh mesin)
     home/             SupervisorHome dan OperatorHome (Beranda)
     ForceFinishModal.vue  akhiri paksa shift: waktu selesai dan alasan
     ChangePasswordModal.vue, PasswordInput.vue   ganti kata sandi; input dengan tombol lihat
-    FilterToolbar.vue bilah filter daftar yang rapi di ponsel
     StatusBadge.vue   keadaan mesin: warna + ikon + teks, durasi berjalan dan "Menunggu server" (P07)
-    DateRangeFilter.vue  pemilih rentang tanggal dengan preset, maksimal 92 hari
     ConnectionBadge.vue  penanda koneksi socket dan jumlah antrean
     UserMenu.vue      menu pengguna (terang/gelap, ganti kata sandi, keluar)
     ReasonModal.vue   modal alasan wajib (tolak dan batalkan WO)
@@ -156,6 +163,9 @@ src/
     useSocket.js      status koneksi satu namespace, hook saat tersambung
     useSharedFilter.js  filter Analytics di Pinia + URL
     usePlantOverview.js  langganan papan seluruh mesin selama halaman dibuka
+    useDashboard.js   pintasan papan ketik dan panel "Perlu tindakan"
+    useQuickSearch.js pencarian WO di palet perintah (Ctrl/⌘ K)
+    useConfirm.js     membuka ConfirmModal dan menunggu jawabannya
     useLineAlerts.js  toast abnormality baru di semua halaman ber-sidebar
     useScreenAwake.js layar tablet dan TV tidak padam
     usePlanningOption.js  opsi ECharts grafik Planning (segmen per baris, garis teiji)
@@ -177,7 +187,7 @@ src/
     guards.js         cek login dan izin sebelum pindah halaman
     recovery.js       memuat ulang tab lama setelah deploy
     flattenRoutes.js  agar setiap halaman memakai tepat satu layout
-  stores/             state global Pinia: auth, machineLive (layar Andon), plantOverview, approvals, sharedFilter;
+  stores/             state global Pinia: auth, machineLive (layar Andon), plantOverview, attention (perlu tindakan), sharedFilter;
                       andonLive.js berisi applyChange dan latencyMs (fungsi murni, dites)
   utils/
     date.js           UTC → WIB, shift lintas tengah malam, tanggal produksi

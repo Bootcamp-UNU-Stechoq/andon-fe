@@ -7,6 +7,7 @@ import * as shiftSessionsApi from '../../api/shiftSessions'
 import * as workOrdersApi from '../../api/workOrders'
 import { formatDateOnly, formatWib } from '../../utils/date'
 import { formatNumber, formatPcs } from '../../utils/format'
+import LoadError from '../LoadError.vue'
 import StatusBadge from '../StatusBadge.vue'
 
 const sessions = ref([])
@@ -35,58 +36,92 @@ onMounted(load)
 </script>
 
 <template>
-  <div class="flex max-w-3xl flex-col gap-6">
-    <UButton
-      to="/playground"
-      :label="sessions.length ? 'Lanjutkan shift' : 'Buka Operator Playground'"
-      icon="i-lucide-hand"
-      size="xl"
-      class="min-h-16 justify-center text-lg"
-    />
-
-    <UAlert
+  <div class="mx-auto flex w-full max-w-3xl flex-col gap-4 sm:gap-6">
+    <LoadError
       v-if="error"
-      color="error"
-      variant="subtle"
-      icon="i-lucide-circle-alert"
       title="Data gagal dimuat"
-      :description="error.message"
-      :actions="[{ label: 'Coba lagi', icon: 'i-lucide-refresh-cw', color: 'error', variant: 'outline', onClick: load }]"
+      :error="error"
+      :loading="loading"
+      @retry="load"
     />
-    <USkeleton v-else-if="loading" class="h-40" />
+    <template v-else-if="loading">
+      <USkeleton class="h-40" />
+      <USkeleton class="h-64" />
+    </template>
 
     <template v-else>
-      <UCard v-for="session in sessions" :key="session.id">
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <p class="font-semibold text-highlighted">
-              {{ session.workOrder?.machineCode }} · {{ session.workOrder?.number }}
-            </p>
-            <p class="text-sm text-muted">
-              Mulai {{ formatWib(session.startedAt, 'dd MMM HH:mm') }} WIB · output {{ formatNumber(session.output) }} dari {{ formatPcs(session.workOrder?.plannedQty) }}
-            </p>
-          </div>
-          <StatusBadge :state="session.state" :since="session.stateSince" />
+      <UPageCard
+        v-for="session in sessions"
+        :key="session.id"
+        :title="`${session.workOrder?.machineCode} · ${session.workOrder?.partNumber}`"
+        :description="`${session.workOrder?.number} · mulai ${formatWib(session.startedAt, 'dd MMM HH:mm')} WIB`"
+        highlight
+        variant="subtle"
+      >
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <p class="text-sm text-muted">
+            <span class="text-3xl font-semibold text-highlighted tabular-nums">{{ formatNumber(session.output) }}</span>
+            dari {{ formatPcs(session.workOrder?.plannedQty) }}
+          </p>
+          <StatusBadge :state="session.state" :since="session.stateSince" size="lg" />
         </div>
-      </UCard>
+        <UProgress
+          :model-value="Math.min(session.output, session.workOrder?.plannedQty ?? 0)"
+          :max="session.workOrder?.plannedQty || 1"
+          :aria-label="`Output ${session.workOrder?.machineCode}`"
+        />
+        <UButton
+          to="/playground"
+          label="Lanjutkan shift"
+          icon="i-lucide-play"
+          size="xl"
+          block
+          class="min-h-14 text-lg"
+        />
+      </UPageCard>
 
-      <UCard :ui="{ body: 'p-0 sm:p-0' }">
-        <template #header>
-          <h2 class="font-semibold text-highlighted">
-            Work order siap dikerjakan
-          </h2>
-        </template>
-        <p v-if="!orders.length" class="p-4 text-muted sm:px-6">
-          Belum ada work order disetujui untuk mesin Anda.
-        </p>
+      <UPageCard
+        v-if="!sessions.length"
+        title="Tidak ada shift berjalan"
+        :description="orders.length ? 'Pilih work order di Playground untuk memulai shift.' : 'Tunggu supervisor menyetujui work order untuk mesin Anda.'"
+        icon="i-lucide-hand"
+        variant="subtle"
+      >
+        <UButton
+          to="/playground"
+          label="Buka Operator Playground"
+          icon="i-lucide-hand"
+          size="xl"
+          block
+          class="min-h-14 text-lg"
+        />
+      </UPageCard>
+
+      <UCard title="Work order siap dikerjakan" :ui="{ body: 'p-0 sm:p-0' }">
+        <UEmpty
+          v-if="!orders.length"
+          icon="i-lucide-clipboard-list"
+          title="Belum ada work order disetujui"
+          description="Work order untuk mesin Anda tampil di sini setelah disetujui supervisor."
+          variant="naked"
+          size="sm"
+        />
         <ul v-else class="divide-y divide-default">
-          <li v-for="wo in orders" :key="wo.id" class="px-4 py-3 sm:px-6">
-            <ULink :to="`/work-orders/${wo.id}`" class="font-medium text-highlighted tabular-nums">
-              {{ wo.number }}
-            </ULink>
-            <p class="text-sm text-muted">
-              {{ formatDateOnly(wo.productionDate, 'd MMM') }} · {{ wo.shiftName }} · {{ wo.machineCode }} · {{ wo.partNumber }} · {{ formatPcs(wo.plannedQty) }}
-            </p>
+          <li v-for="wo in orders" :key="wo.id">
+            <RouterLink
+              :to="`/work-orders/${wo.id}`"
+              class="flex items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-elevated/50 sm:px-6"
+            >
+              <div class="min-w-0">
+                <p class="font-medium text-highlighted">
+                  {{ wo.machineCode }} · {{ wo.partNumber }}
+                </p>
+                <p class="text-sm text-muted tabular-nums">
+                  {{ formatDateOnly(wo.productionDate, 'd MMM') }} · {{ wo.shiftName }} · {{ formatPcs(wo.plannedQty) }} · {{ wo.number }}
+                </p>
+              </div>
+              <UIcon name="i-lucide-chevron-right" class="size-5 shrink-0 text-dimmed" />
+            </RouterLink>
           </li>
         </ul>
       </UCard>

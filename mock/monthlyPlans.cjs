@@ -181,4 +181,12 @@ function validateRows(rows, month, db) {
   })
 }
 
-module.exports = { FileError, readRows, validateRows }
+/** Templat kosong: judul kolom dan satu baris contoh, seperti GET /monthly-plans/template di BE. */
+function buildTemplate() {
+  const book = XLSX.utils.book_new()
+  const sheet = XLSX.utils.aoa_to_sheet([['Tanggal', 'Mesin', 'Part', 'Shift', 'Rencana', 'CT (detik)', 'Dandori (menit)']])
+  XLSX.utils.book_append_sheet(book, sheet, 'Rencana')
+  return XLSX.write(book, { type: 'buffer', bookType: 'xlsx' })
+}
+
+module.exports = { buildTemplate, FileError, readRows, validateRows }

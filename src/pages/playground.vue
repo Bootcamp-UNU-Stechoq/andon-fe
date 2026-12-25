@@ -34,6 +34,7 @@ import { isEnabled, projectState } from '../config/machineActions'
 import { addDuration, shiftSummary } from '../utils/shiftSummary'
 import { formatDateOnly } from '../utils/date'
 import { formatDuration, formatNumber } from '../utils/format'
+import LoadError from '../components/LoadError.vue'
 
 definePage({ meta: { title: 'Operator Playground', layout: 'kiosk', permission: 'production:operate' } })
 
@@ -182,6 +183,13 @@ const openSessions = ref([])
 const loadingWorkOrders = ref(false)
 const loadError = ref(null)
 const selectedWoId = ref(null)
+// Kartu pilihan besar, bukan dropdown
+const workOrderItems = computed(() => workOrders.value.map(wo => ({
+  value: wo.id,
+  label: `${wo.machineCode} · ${wo.partNumber}`,
+  description: `${formatDateOnly(wo.productionDate, 'd MMM')} · ${wo.shiftName} · ${formatNumber(wo.plannedQty)} pcs`,
+  number: wo.number
+})))
 const starting = ref(false)
 
 const activeWo = computed(() => session.value?.workOrder ?? null)
@@ -445,7 +453,7 @@ onUnmounted(() => {
   />
 
   <!-- Belum ada shift: lanjutkan sesi terbuka atau pilih WO -->
-  <div v-if="!session" class="mx-auto flex w-full max-w-xl flex-1 flex-col justify-center gap-4">
+  <div v-if="!session" class="mx-auto flex w-full max-w-xl flex-1 flex-col gap-4">
     <template v-if="openSessions.length">
       <h2 class="text-xl font-semibold text-highlighted">
         Shift yang masih berjalan
@@ -473,62 +481,56 @@ onUnmounted(() => {
       Pilih work order
     </h2>
 
-    <UAlert
+    <LoadError
       v-if="loadError"
-      color="error"
-      variant="subtle"
-      icon="i-lucide-circle-alert"
       title="Daftar work order gagal dimuat"
-      :description="loadError.message"
-      :actions="[{ label: 'Coba lagi', size: 'xl', color: 'error', variant: 'outline', onClick: loadWorkOrders }]"
+      :error="loadError"
+      @retry="loadWorkOrders"
     />
 
     <!-- Tombol besar, bukan dropdown: dipakai di tablet, kadang dengan sarung tangan -->
     <div v-if="loadingWorkOrders && !workOrders.length" class="flex flex-col gap-3" aria-busy="true">
       <USkeleton v-for="n in 3" :key="n" class="h-20" />
     </div>
-    <div
+    <URadioGroup
       v-else-if="workOrders.length"
-      role="radiogroup"
-      aria-label="Work order disetujui"
-      class="flex max-h-[50svh] flex-col gap-3 overflow-y-auto p-1"
-    >
-      <button
-        v-for="wo in workOrders"
-        :key="wo.id"
-        type="button"
-        role="radio"
-        :aria-checked="selectedWoId === wo.id"
-        class="flex min-h-20 items-center justify-between gap-3 rounded-lg px-4 py-3 text-left ring transition focus-visible:ring-2 focus-visible:outline-none"
-        :class="selectedWoId === wo.id ? 'bg-primary/10 ring-2 ring-primary' : 'bg-elevated/50 ring-default hover:bg-elevated'"
-        @click="selectedWoId = wo.id"
-      >
-        <span class="min-w-0">
-          <span class="block text-lg font-semibold text-highlighted">{{ wo.machineCode }} · {{ wo.partNumber }}</span>
-          <span class="block text-muted wrap-break-word">{{ formatDateOnly(wo.productionDate, 'd MMM') }} · {{ wo.shiftName }} · {{ formatNumber(wo.plannedQty) }} pcs</span>
-          <span class="block text-sm text-muted tabular-nums">{{ wo.number }}</span>
-        </span>
-        <UIcon
-          :name="selectedWoId === wo.id ? 'i-lucide-circle-check' : 'i-lucide-circle'"
-          class="size-7 shrink-0"
-          :class="selectedWoId === wo.id ? 'text-primary' : 'text-dimmed'"
-        />
-      </button>
-    </div>
-    <p v-if="!loadingWorkOrders && !loadError && !workOrders.length" class="text-muted">
-      Belum ada work order disetujui untuk mesin Anda.
-    </p>
-
-    <UButton
-      label="Start shift"
-      icon="i-lucide-play"
+      v-model="selectedWoId"
+      :items="workOrderItems"
+      variant="card"
+      indicator="end"
       size="xl"
-      block
-      class="h-16 text-xl"
-      :disabled="!selectedWoId || !isEnabled('startShift', shown.state)"
-      :loading="starting"
-      @click="startShift"
+      aria-label="Work order disetujui"
+      class="p-1"
+      :ui="{ fieldset: 'gap-y-3', item: 'min-h-20 items-center', label: 'text-lg font-semibold text-highlighted' }"
+    >
+      <template #description="{ item }">
+        <span class="block wrap-break-word">{{ item.description }}</span>
+        <span class="block text-sm tabular-nums">{{ item.number }}</span>
+      </template>
+    </URadioGroup>
+    <UEmpty
+      v-else-if="!loadError"
+      icon="i-lucide-clipboard-list"
+      title="Belum ada work order"
+      description="Belum ada work order disetujui untuk mesin Anda. Hubungi supervisor."
+      :actions="[{ label: 'Muat ulang', icon: 'i-lucide-refresh-cw', size: 'xl', color: 'neutral', variant: 'outline', onClick: loadWorkOrders }]"
+      variant="naked"
+      size="lg"
     />
+
+    <!-- Menempel di bawah layar: tetap terjangkau walau daftarnya panjang -->
+    <div class="sticky bottom-0 z-10 bg-default py-3">
+      <UButton
+        label="Start shift"
+        icon="i-lucide-play"
+        size="xl"
+        block
+        class="h-16 text-xl"
+        :disabled="!selectedWoId || !isEnabled('startShift', shown.state)"
+        :loading="starting"
+        @click="startShift"
+      />
+    </div>
   </div>
 
   <!-- Shift berjalan -->
@@ -544,10 +546,11 @@ onUnmounted(() => {
 
       <!-- Angka tampilan operator; angka resmi OEE dihitung BE dan tampil di Andon -->
       <div class="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
-        <div
+        <UCard
           v-for="card in summaryCards"
           :key="card.label"
-          class="rounded-lg bg-elevated/50 p-3 ring ring-default"
+          variant="subtle"
+          :ui="{ body: 'p-3 sm:p-3' }"
         >
           <p class="text-sm text-muted">
             {{ card.label }}
@@ -558,7 +561,7 @@ onUnmounted(() => {
           <p v-if="card.unit || card.hint" class="truncate text-xs text-muted">
             {{ card.unit ?? card.hint }}
           </p>
-        </div>
+        </UCard>
       </div>
     </section>
 
@@ -710,27 +713,27 @@ onUnmounted(() => {
     v-model:open="finishOpen"
     title="Akhiri shift?"
     :description="`Output tercatat ${formatNumber(output)} pcs, NG ${formatNumber(ng)} pcs. Shift yang diakhiri tidak bisa dilanjutkan.`"
+    :ui="{ footer: 'justify-end' }"
   >
     <template #footer>
-      <div class="flex w-full justify-end gap-3">
-        <UButton
-          label="Lanjutkan produksi"
-          color="neutral"
-          variant="ghost"
-          size="xl"
-          class="h-16"
-          @click="finishOpen = false"
-        />
-        <UButton
-          label="Finish shift"
-          color="error"
-          size="xl"
-          class="h-16"
-          :loading="finishing"
-          :disabled="pendingCount > 0"
-          @click="finishShift"
-        />
-      </div>
+      <UButton
+        label="Lanjutkan produksi"
+        color="neutral"
+        variant="outline"
+        size="xl"
+        class="h-16"
+        @click="finishOpen = false"
+      />
+      <UButton
+        label="Finish shift"
+        icon="i-lucide-flag"
+        color="error"
+        size="xl"
+        class="h-16"
+        :loading="finishing"
+        :disabled="pendingCount > 0"
+        @click="finishShift"
+      />
     </template>
   </UModal>
 

@@ -7,6 +7,9 @@
  * menghitung apa pun. `delta` adalah perubahan dibanding periode
  * sebelumnya, juga dari BE. Delta null ditampilkan tanpa panah.
  *
+ * Dipakai di dalam <KpiGrid>, yang merapatkan kartu menjadi satu bilah di
+ * layar lebar seperti template.
+ *
  * Contoh:
  *   <KpiCard label="Output" :value="1200" unit="pcs" :target="1500" />
  *   <KpiCard label="OK ratio" :value="0.981" :delta="0.012" :formatter="formatPercent" :delta-formatter="formatPoints" />
@@ -31,6 +34,8 @@ const props = defineProps({
   // Cara menampilkan angka; bawaannya pemisah ribuan tanpa desimal
   formatter: { type: Function, default: value => formatNumber(value) },
   deltaFormatter: { type: Function, default: null },
+  // Halaman rinciannya; seluruh kartu menjadi tautan
+  to: { type: [String, Object], default: undefined },
   // 'md' untuk dashboard, 'xl' untuk layar kiosk (angka ≥ 48 px)
   size: { type: String, default: 'md' }
 })
@@ -63,7 +68,9 @@ const direction = computed(() => {
   <UPageCard
     :icon="icon ?? undefined"
     :title="label"
+    :to="to"
     variant="subtle"
+    class="lg:rounded-none lg:first:rounded-l-lg lg:last:rounded-r-lg hover:z-1"
     :ui="{
       container: 'gap-y-1.5 p-3 sm:p-4 content-start',
       wrapper: 'flex-none items-start',

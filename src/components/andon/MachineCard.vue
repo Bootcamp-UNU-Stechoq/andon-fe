@@ -30,10 +30,14 @@ const insufficient = computed(() => ({ insufficientData: props.row.kpi?.insuffic
 </script>
 
 <template>
-  <RouterLink
+  <UPageCard
     :to="`/andon/${row.machine.code}`"
-    class="flex flex-col gap-3 rounded-lg p-4 ring transition hover:ring-2 focus-visible:ring-2 focus-visible:outline-none"
+    variant="subtle"
+    :highlight="row.state === 'STOP'"
+    highlight-color="error"
     :class="status.panelClass"
+    :ui="{ container: 'flex flex-1 flex-col gap-3 p-4 sm:p-4' }"
+    :aria-label="`Andon ${row.machine.code}`"
   >
     <div class="flex items-start justify-between gap-2">
       <div class="min-w-0">
@@ -121,5 +125,5 @@ const insufficient = computed(() => ({ insufficientData: props.row.kpi?.insuffic
     <p v-else class="text-muted" :class="large ? 'text-lg' : 'text-sm'">
       Tidak ada shift berjalan
     </p>
-  </RouterLink>
+  </UPageCard>
 </template>

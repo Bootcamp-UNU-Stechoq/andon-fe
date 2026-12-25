@@ -3,34 +3,45 @@
  * Papan seluruh mesin, dikelompokkan per lini. Dipakai /andon (dashboard) dan
  * /andon/semua (TV). Berlangganan sendiri lewat usePlantOverview, jadi halaman
  * cukup menaruhnya. Urutan mesin tetap (kode), agar letaknya di layar tidak
- * berpindah-pindah saat keadaannya berubah.
+ * berpindah-pindah saat keadaannya berubah. Di dashboard kartu bisa disaring
+ * per keadaan; di TV semua mesin selalu tampil.
  */
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { usePlantOverview } from '../../composables/usePlantOverview'
 import { MACHINE_STATUS } from '../../config/machineStatus'
 import { formatJamWib } from '../../utils/date'
 import { groupByLine } from '../../utils/overview'
+import LoadError from '../LoadError.vue'
 import MachineCard from './MachineCard.vue'
 
 const props = defineProps({ size: { type: String, default: 'md' } })
 
 const store = usePlantOverview()
 const { rows, counts, loaded, connected, lastUpdatedAt, error } = storeToRefs(store)
-const lines = computed(() => groupByLine(rows.value))
 const large = computed(() => props.size === 'xl')
+
+const ALL = 'ALL'
+const state = ref(ALL)
+const stateTabs = computed(() => [
+  { value: ALL, label: 'Semua', badge: String(rows.value.length) },
+  ...Object.entries(MACHINE_STATUS).map(([value, status]) => {
+    const count = counts.value[value] ?? 0
+    return { value, label: status.label, icon: status.icon, badge: { label: String(count), color: count ? status.color : 'neutral', variant: count ? 'solid' : 'outline' } }
+  })
+])
+const lines = computed(() => groupByLine(state.value === ALL
+  ? rows.value
+  : rows.value.filter(row => row.state === state.value)))
 </script>
 
 <template>
   <div class="flex flex-col gap-6">
-    <UAlert
+    <LoadError
       v-if="error"
-      color="error"
-      variant="subtle"
-      icon="i-lucide-circle-alert"
       title="Keadaan mesin gagal dimuat"
-      :description="error.message"
-      :actions="[{ label: 'Coba lagi', icon: 'i-lucide-refresh-cw', color: 'error', variant: 'outline', onClick: store.load }]"
+      :error="error"
+      @retry="store.load"
     />
     <UAlert
       v-else-if="loaded && !connected"
@@ -54,18 +65,38 @@ const large = computed(() => props.size === 'xl')
     />
 
     <template v-else-if="loaded">
-      <ul class="flex flex-wrap gap-2" aria-label="Jumlah mesin per keadaan">
-        <li v-for="(status, state) in MACHINE_STATUS" :key="state">
+      <div v-if="!large" class="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+        <UTabs
+          v-model="state"
+          :items="stateTabs"
+          :content="false"
+          color="neutral"
+          size="sm"
+          aria-label="Saring menurut keadaan mesin"
+          class="w-max"
+          :ui="{ trigger: 'shrink-0' }"
+        />
+      </div>
+      <ul v-else class="flex flex-wrap gap-2" aria-label="Jumlah mesin per keadaan">
+        <li v-for="(status, key) in MACHINE_STATUS" :key="key">
           <UBadge
-            :label="`${status.label} ${counts[state] ?? 0}`"
+            :label="`${status.label} ${counts[key] ?? 0}`"
             :icon="status.icon"
-            :color="counts[state] ? status.color : 'neutral'"
-            :variant="counts[state] ? 'subtle' : 'outline'"
-            :size="large ? 'xl' : 'lg'"
+            :color="counts[key] ? status.color : 'neutral'"
+            :variant="counts[key] ? 'subtle' : 'outline'"
+            size="xl"
             class="tabular-nums"
           />
         </li>
       </ul>
+
+      <UEmpty
+        v-if="!lines.length"
+        icon="i-lucide-filter-x"
+        :title="`Tidak ada mesin ${MACHINE_STATUS[state]?.label.toLowerCase()}`"
+        :actions="[{ label: 'Tampilkan semua', color: 'neutral', variant: 'outline', onClick: () => (state = ALL) }]"
+        variant="naked"
+      />
 
       <section v-for="group in lines" :key="group.line" class="flex flex-col gap-3">
         <h2 class="font-semibold text-highlighted" :class="large ? 'text-2xl' : 'text-base'">

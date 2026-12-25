@@ -15,17 +15,19 @@ const props = defineProps({ rows: { type: Array, default: () => [] } })
 const data = computed(() => hourlyRows(props.rows))
 // Detik dari BE ditampilkan dalam menit bulat: 1200 → '20 menit'
 const minutes = sec => formatMinutes(sec == null ? sec : Math.round(sec / 60))
+const numeric = { class: { th: 'text-end', td: 'text-end tabular-nums' } }
 const columns = [
   { accessorKey: 'jam', header: 'Jam (WIB)' },
-  { accessorKey: 'planQty', header: 'Rencana', cell: ({ row }) => formatNumber(row.original.planQty) },
-  { accessorKey: 'actualQty', header: 'Aktual', cell: ({ row }) => formatNumber(row.original.actualQty) },
-  { accessorKey: 'ngQty', header: 'NG', cell: ({ row }) => formatNumber(row.original.ngQty) },
-  { accessorKey: 'setupSec', header: 'Dandori', cell: ({ row }) => minutes(row.original.setupSec) },
-  { accessorKey: 'abnormalitySec', header: 'Abnormality', cell: ({ row }) => minutes(row.original.abnormalitySec) },
+  { accessorKey: 'planQty', header: 'Rencana', meta: numeric, cell: ({ row }) => formatNumber(row.original.planQty) },
+  { accessorKey: 'actualQty', header: 'Aktual', meta: numeric, cell: ({ row }) => formatNumber(row.original.actualQty) },
+  { accessorKey: 'ngQty', header: 'NG', meta: numeric, cell: ({ row }) => formatNumber(row.original.ngQty) },
+  { accessorKey: 'setupSec', header: 'Dandori', meta: numeric, cell: ({ row }) => minutes(row.original.setupSec) },
+  { accessorKey: 'abnormalitySec', header: 'Abnormality', meta: numeric, cell: ({ row }) => minutes(row.original.abnormalitySec) },
   // OEE pecahan 0–1. insufficientData (misalnya jam tanpa Shoot) → '-', bukan 0%
   {
     accessorKey: 'oee',
     header: 'OEE',
+    meta: numeric,
     cell: ({ row }) => formatPercent(row.original.oee, { insufficientData: row.original.insufficientData })
   }
 ]

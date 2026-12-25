@@ -20,10 +20,7 @@ const passwordOpen = ref(false)
 
 const user = computed(() => ({
   name: auth.user?.name ?? 'Tamu',
-  avatar: {
-    icon: 'i-lucide-user',
-    alt: auth.user?.name ?? 'Tamu'
-  }
+  avatar: { alt: auth.user?.name ?? 'Tamu' } // inisial nama
 }))
 
 async function onLogout() {
@@ -67,6 +64,7 @@ const items = computed<DropdownMenuItem[][]>(() => ([[{
 }], [{
   label: 'Keluar',
   icon: 'i-lucide-log-out',
+  color: 'error',
   onSelect: onLogout
 }]]))
 </script>

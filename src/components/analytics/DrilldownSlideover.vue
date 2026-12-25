@@ -1,7 +1,7 @@
 <script setup>
 /*
  * Panel samping drill-down: daftar baris di balik satu batang/titik grafik,
- * berhalaman 20 baris dari BE.
+ * berhalaman dari BE (bawaan 20 baris).
  *
  * Halaman mengirim `fetch`, fungsi ({ page, limit }) → { rows, meta } yang
  * sudah membawa filter dan target klik. Setiap klik baru membuat fungsi baru,
@@ -17,8 +17,8 @@
  */
 import { ref, watch } from 'vue'
 import { normalizeError } from '../../api/errors'
-
-const LIMIT = 20
+import ListFooter from '../ListFooter.vue'
+import LoadError from '../LoadError.vue'
 
 const open = defineModel('open', { type: Boolean, default: false })
 
@@ -34,8 +34,9 @@ const props = defineProps({
 const emit = defineEmits(['select'])
 
 const page = ref(1)
+const limit = ref(20)
 const rows = ref([])
-const meta = ref({ page: 1, limit: LIMIT, total: 0 })
+const meta = ref({ page: 1, limit: limit.value, total: 0 })
 const loading = ref(false)
 const error = ref(null)
 let seq = 0
@@ -46,7 +47,7 @@ async function run() {
   loading.value = true
   error.value = null
   try {
-    const result = await props.fetch({ page: page.value, limit: LIMIT })
+    const result = await props.fetch({ page: page.value, limit: limit.value })
     if (current !== seq) return
     rows.value = result.rows
     meta.value = result.meta
@@ -60,12 +61,12 @@ async function run() {
 // Target klik baru: kosongkan daftar lama lalu mulai dari halaman 1
 watch(() => props.fetch, () => {
   rows.value = []
-  meta.value = { page: 1, limit: LIMIT, total: 0 }
+  meta.value = { page: 1, limit: limit.value, total: 0 }
   if (page.value === 1) run()
   else page.value = 1
 }, { immediate: true })
 
-watch(page, run)
+watch([page, limit], run)
 
 function onSelect(event, row) {
   if (props.selectable) emit('select', row.original)
@@ -81,14 +82,11 @@ function onSelect(event, row) {
   >
     <template #body>
       <div class="flex flex-col gap-4">
-        <UAlert
+        <LoadError
           v-if="error"
-          color="error"
-          variant="subtle"
-          icon="i-lucide-circle-alert"
           title="Rincian gagal dimuat"
-          :description="error.message"
-          :actions="[{ label: 'Coba lagi', icon: 'i-lucide-refresh-cw', color: 'error', variant: 'outline', onClick: run }]"
+          :error="error"
+          @retry="run"
         />
 
         <template v-else>
@@ -113,17 +111,7 @@ function onSelect(event, row) {
             </template>
           </UTable>
 
-          <div class="flex flex-wrap items-center justify-between gap-3">
-            <p class="text-sm text-muted">
-              Total {{ meta.total }} baris
-            </p>
-            <UPagination
-              v-if="meta.total > meta.limit"
-              v-model:page="page"
-              :total="meta.total"
-              :items-per-page="meta.limit"
-            />
-          </div>
+          <ListFooter v-model:page="page" v-model:limit="limit" :total="meta.total" />
         </template>
       </div>
     </template>

@@ -161,25 +161,10 @@ function onExportXlsx() {
     @retry="reload"
   >
     <template #actions>
-      <UButton
-        label="PNG"
-        aria-label="Unduh grafik PNG"
-        :ui="{ label: 'hidden sm:inline' }"
-        icon="i-lucide-image-down"
-        color="neutral"
-        variant="outline"
-        :disabled="series.length === 0"
-        @click="downloadChart(trendChart, exportName('oee', filter))"
-      />
-      <UButton
-        label="Excel"
-        aria-label="Unduh Excel"
-        :ui="{ label: 'hidden sm:inline' }"
-        icon="i-lucide-file-spreadsheet"
-        color="neutral"
-        variant="outline"
+      <ExportMenu
         :disabled="machines.length === 0"
-        @click="onExportXlsx"
+        @png="downloadChart(trendChart, exportName('oee', filter))"
+        @xlsx="onExportXlsx"
       />
     </template>
 
@@ -192,7 +177,7 @@ function onExportXlsx() {
       description="Belum ada sesi shift terkunci yang bisa dihitung OEE-nya pada rentang ini."
     />
 
-    <div class="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+    <KpiGrid>
       <KpiCard
         label="OEE"
         :value="kpi('oee')"
@@ -226,7 +211,7 @@ function onExportXlsx() {
         :delta-formatter="formatPoints"
         icon="i-lucide-badge-check"
       />
-    </div>
+    </KpiGrid>
 
     <p class="text-sm text-muted">
       Dari {{ formatNumber(summary.shiftCount) }} sesi shift terkunci.

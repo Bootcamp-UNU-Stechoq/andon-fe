@@ -1,11 +1,10 @@
 <script setup>
-import { computed, onUnmounted, reactive, ref, useTemplateRef } from 'vue'
+import { computed, onUnmounted, ref, useTemplateRef } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { z } from 'zod'
 import { useAuthStore } from '../stores/auth'
 import { formatDuration } from '../utils/format'
 import { setFormErrors } from '../utils/formErrors'
-import PasswordInput from '../components/PasswordInput.vue'
 
 // Halaman publik dengan layout polos (tanpa sidebar)
 definePage({ meta: { title: 'Masuk', public: true, layout: 'blank' } })
@@ -21,12 +20,13 @@ const schema = z.object({
   password: z.string().min(1, 'Kata sandi wajib diisi')
 })
 
-const state = reactive({
-  email: '',
-  password: ''
-})
+// Isian UAuthForm; tombol lihat kata sandi sudah bawaannya
+const fields = [
+  { name: 'email', type: 'email', defaultValue: '', label: 'Email', placeholder: 'nama@perusahaan.id', autocomplete: 'username', autofocus: true, size: 'lg', required: true },
+  { name: 'password', type: 'password', defaultValue: '', label: 'Kata sandi', placeholder: 'Kata sandi Anda', autocomplete: 'current-password', size: 'lg', required: true }
+]
 
-const form = useTemplateRef('form')
+const authForm = useTemplateRef('authForm') // { state, formRef } dari UAuthForm
 const loading = ref(false)
 const errorMessage = ref('')
 
@@ -38,8 +38,7 @@ const demoAccounts = ['admin', 'supervisor', 'operator', 'display']
 const demoPassword = import.meta.env.DEV ? 'password123' : ''
 
 function fillDemo(name) {
-  state.email = `${name}@contoh.id`
-  state.password = demoPassword
+  Object.assign(authForm.value.state, { email: `${name}@contoh.id`, password: demoPassword })
 }
 
 // Hanya terima alamat internal ('/...') agar ?redirect= tidak bisa dipakai
@@ -104,7 +103,7 @@ async function onSubmit(event) {
     // INVALID_CREDENTIALS dan error lain tampil di atas tombol;
     // VALIDATION_ERROR juga ditempelkan ke field yang bersangkutan
     errorMessage.value = error.message
-    setFormErrors(form.value, error)
+    setFormErrors(authForm.value?.formRef, error)
     if (error.code === 'TOO_MANY_ATTEMPTS' && error.details?.retryAfterSec > 0) lockFor(error.details.retryAfterSec)
   } finally {
     loading.value = false
@@ -113,88 +112,70 @@ async function onSubmit(event) {
 </script>
 
 <template>
-  <div class="flex min-h-svh items-center justify-center bg-muted p-4">
-    <UPageCard class="w-full max-w-sm">
-      <div class="space-y-1 text-center">
-        <img src="/logo.svg" alt="" class="mx-auto mb-3 size-14">
-        <h1 class="text-xl font-semibold text-highlighted">
-          Andon & OEE
-        </h1>
-        <p class="text-sm text-muted">
-          Masuk untuk memantau dan menjalankan produksi
-        </p>
-      </div>
-
-      <UAlert
-        v-if="notice"
-        :color="notice.color"
-        variant="subtle"
-        icon="i-lucide-info"
-        :title="notice.title"
-        :description="notice.description"
-        :actions="auth.restoreError ? [{ label: 'Coba lagi', icon: 'i-lucide-refresh-cw', loading: retrying, onClick: retryRestore }] : undefined"
-      />
-
-      <UForm
-        ref="form"
+  <div class="flex min-h-svh flex-col items-center justify-center gap-4 bg-muted p-4">
+    <UPageCard class="w-full max-w-md">
+      <UAuthForm
+        ref="authForm"
         :schema="schema"
-        :state="state"
-        class="space-y-4"
+        :fields="fields"
+        title="Andon & OEE"
+        description="Masuk untuk memantau dan menjalankan produksi"
+        :loading="loading"
+        :submit="{
+          label: lockedSec > 0 ? `Coba lagi dalam ${formatDuration(lockedSec)}` : 'Masuk',
+          size: 'lg',
+          disabled: lockedSec > 0
+        }"
         @submit="onSubmit"
       >
-        <UFormField label="Email" name="email" required>
-          <UInput
-            v-model="state.email"
-            type="email"
-            autocomplete="username"
-            placeholder="nama@perusahaan.id"
-            size="lg"
-            autofocus
-            class="w-full"
+        <template #leading>
+          <img src="/logo.svg" alt="" class="mx-auto size-14">
+        </template>
+
+        <template v-if="notice || errorMessage" #validation>
+          <UAlert
+            v-if="errorMessage"
+            color="error"
+            variant="subtle"
+            icon="i-lucide-circle-alert"
+            :title="errorMessage"
           />
-        </UFormField>
+          <UAlert
+            v-else
+            :color="notice.color"
+            variant="subtle"
+            icon="i-lucide-info"
+            :title="notice.title"
+            :description="notice.description"
+            :actions="auth.restoreError ? [{ label: 'Coba lagi', icon: 'i-lucide-refresh-cw', color: 'neutral', variant: 'outline', loading: retrying, onClick: retryRestore }] : undefined"
+          />
+        </template>
 
-        <UFormField label="Kata sandi" name="password" required>
-          <PasswordInput v-model="state.password" size="lg" />
-        </UFormField>
+        <template #footer>
+          Lupa kata sandi? Hubungi admin untuk mengatur ulang.
+        </template>
+      </UAuthForm>
+    </UPageCard>
 
-        <UAlert
-          v-if="errorMessage"
-          color="error"
-          variant="subtle"
-          icon="i-lucide-circle-alert"
-          :title="errorMessage"
-        />
-
-        <UButton
-          type="submit"
-          :label="lockedSec > 0 ? `Coba lagi dalam ${formatDuration(lockedSec)}` : 'Masuk'"
-          size="lg"
-          block
-          :loading="loading"
-          :disabled="lockedSec > 0"
-        />
-      </UForm>
-
+    <UPageCard
+      v-if="showDemoAccounts"
+      variant="naked"
+      class="w-full max-w-md"
+      :ui="{ container: 'p-0 sm:p-0 gap-y-2' }"
+    >
       <p class="text-center text-xs text-muted">
-        Lupa kata sandi? Hubungi admin untuk mengatur ulang.
+        Akun contoh API tiruan (kata sandi <code>{{ demoPassword }}</code>)
       </p>
-
-      <div v-if="showDemoAccounts" class="space-y-2 border-t border-default pt-4">
-        <p class="text-xs text-muted">
-          Akun contoh API tiruan (kata sandi <code>{{ demoPassword }}</code>):
-        </p>
-        <div class="flex flex-wrap gap-2">
-          <UButton
-            v-for="name in demoAccounts"
-            :key="name"
-            :label="name"
-            size="xs"
-            color="neutral"
-            variant="outline"
-            @click="fillDemo(name)"
-          />
-        </div>
+      <div class="flex flex-wrap justify-center gap-2">
+        <UButton
+          v-for="name in demoAccounts"
+          :key="name"
+          :label="name"
+          size="xs"
+          color="neutral"
+          variant="outline"
+          @click="fillDemo(name)"
+        />
       </div>
     </UPageCard>
   </div>

@@ -146,6 +146,14 @@ Repo ini mengikuti brief yang **diperbarui 8 Oktober 2026** (kontrak API, realti
 94. **SheetJS diunduh saat tombol Excel ditekan**, jadi `exportToXlsx` sekarang `async`.
 95. **Istilah layar**: "Playground terputus" (sebelumnya "Simulator terputus"), "Istirahat", dan "Dandori" dipakai di semua halaman. Nama event dan field tidak berubah.
 96. **Grafik Produktivitas dan Pareto tetap dua sumbu**, mengikuti silabus, walau dua grafik terpisah lebih mudah dibaca.
+97. **Pola halaman mengikuti template dashboard Nuxt UI**: `PageNavbar` untuk judul dan aksi, `UDashboardToolbar` hanya untuk tab, filter di awal isi halaman. Filter di toolbar tergulir ke samping dan tersembunyi di ponsel; `FilterToolbar` dihapus.
+98. **Warna tema digelapkan di mode terang** (`main.css`): utama, sukses, info, dan error memakai tingkat 600, peringatan 700. Bawaannya tidak lolos kontras WCAG AA: teks putih di tombol hijau 2,5:1, label kuning 1,9:1 (minimal 4,5:1).
+99. **Gaya tabel diatur sekali** di `vite.config.ts` (`ui.table`), bukan `:ui` di tiap halaman.
+100. **Satu baris tabel paling banyak satu tombol utama**; aksi lain di menu titik tiga. Aksi yang berdampak ke orang lain (nonaktifkan) meminta konfirmasi lewat `useConfirm()`.
+101. **Input tanggal bawaan peramban diganti** `DatePicker`, `TimePicker`, `MonthPicker`. Input bawaan mengikuti bahasa komputer, sehingga 03/04 bisa terbaca 4 Maret. Nilainya tetap teks yang sama dengan yang diminta BE. Aturan #90 tetap berlaku.
+102. **Store `attention` menggantikan `approvals`**: satu sumber untuk lonceng, lencana menu, dan Beranda. Mesin bermasalah datang seketika dari `/andon`; WO menunggu dibaca lewat REST tiap menit, karena BE tidak punya event-nya.
+103. **`UError` memakai tombol di slot `#links`**, bukan `clear`: tombol bawaannya memanggil `clearError` milik Nuxt yang tidak ada di Vue biasa.
+104. **Tombol modal ada di `#footer`** dan terhubung ke form lewat atribut `form`, agar tetap terlihat saat isinya panjang.
 
 ## Paket yang sengaja ditahan (pembaruan 25 Okt 2026)
 

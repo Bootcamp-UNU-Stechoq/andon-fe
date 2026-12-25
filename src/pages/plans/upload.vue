@@ -13,8 +13,11 @@
  */
 import { computed, ref, watch } from 'vue'
 import * as monthlyPlansApi from '../../api/monthlyPlans'
+import LoadError from '../../components/LoadError.vue'
+import MonthPicker from '../../components/MonthPicker.vue'
+import PageNavbar from '../../components/PageNavbar.vue'
 import { formatNumber } from '../../utils/format'
-import { todayWib } from '../../utils/date'
+import { formatDateOnly, todayWib } from '../../utils/date'
 
 definePage({ meta: { title: 'Rencana bulanan', permission: 'workorder:write' } })
 
@@ -30,23 +33,38 @@ function nextMonth() {
 const month = ref(nextMonth())
 const file = ref(null)
 const rows = ref([])
-const onlyErrors = ref(false)
+const shownRows = ref('all') // 'all' | 'errors'
 const busy = ref(false)
+const previewError = ref(null) // berkas ditolak seluruhnya (format, kolom hilang)
+const saved = ref(null) // hasil simpan terakhir, untuk langkah 3
+
+const monthLabel = computed(() => formatDateOnly(`${month.value}-01`, 'MMMM yyyy'))
+
+const STEPS = [
+  { value: 'file', title: 'Pilih berkas', description: 'Bulan dan berkas Excel', icon: 'i-lucide-file-up' },
+  { value: 'review', title: 'Periksa', description: 'Hasil validasi per baris', icon: 'i-lucide-list-checks' },
+  { value: 'done', title: 'Tersimpan', description: 'Siap dibentuk menjadi WO', icon: 'i-lucide-check' }
+]
+const step = computed(() => (saved.value ? 'done' : rows.value.length ? 'review' : 'file'))
 
 const columns = [
   { accessorKey: 'line', header: 'Baris' },
-  { accessorKey: 'date', header: 'Tanggal' },
+  { accessorKey: 'date', header: 'Tanggal', cell: ({ row }) => row.original.date ? formatDateOnly(row.original.date) : '-' },
   { accessorKey: 'machineCode', header: 'Mesin' },
   { accessorKey: 'partNumber', header: 'Part' },
   { accessorKey: 'shiftName', header: 'Shift' },
-  { accessorKey: 'plannedQty', header: 'Rencana' },
-  { accessorKey: 'plannedCtSec', header: 'CT (detik)' },
-  { accessorKey: 'plannedDandoriMin', header: 'Dandori (menit)' },
+  { accessorKey: 'plannedQty', header: 'Rencana', meta: { class: { th: 'text-end', td: 'text-end tabular-nums' } } },
+  { accessorKey: 'plannedCtSec', header: 'CT (detik)', meta: { class: { th: 'text-end', td: 'text-end tabular-nums' } } },
+  { accessorKey: 'plannedDandoriMin', header: 'Dandori (menit)', meta: { class: { th: 'text-end', td: 'text-end tabular-nums' } } },
   { id: 'result', header: 'Hasil validasi' }
 ]
 
 const errorCount = computed(() => rows.value.filter(row => row.errors.length > 0).length)
-const shown = computed(() => (onlyErrors.value ? rows.value.filter(row => row.errors.length > 0) : rows.value))
+const shown = computed(() => (shownRows.value === 'errors' ? rows.value.filter(row => row.errors.length > 0) : rows.value))
+const tabs = computed(() => [
+  { label: 'Semua', value: 'all', badge: formatNumber(rows.value.length) },
+  { label: 'Bermasalah', value: 'errors', badge: { label: formatNumber(errorCount.value), color: errorCount.value ? 'error' : 'neutral', variant: errorCount.value ? 'solid' : 'outline' } }
+])
 
 // UFileUpload bisa mengembalikan array; BE hanya menerima satu berkas
 const selectedFile = computed(() => (Array.isArray(file.value) ? file.value[0] ?? null : file.value))
@@ -55,15 +73,19 @@ const selectedFile = computed(() => (Array.isArray(file.value) ? file.value[0] ?
 // tidak mungkin menyimpan berkas B dengan pratinjau milik berkas A
 watch([file, month], () => {
   rows.value = []
-  onlyErrors.value = false
+  shownRows.value = 'all'
+  previewError.value = null
 })
 
 async function preview() {
   busy.value = true
+  previewError.value = null
   try {
     rows.value = (await monthlyPlansApi.preview(selectedFile.value, month.value)).rows
+    // Yang perlu dilihat lebih dulu adalah baris yang salah
+    if (errorCount.value) shownRows.value = 'errors'
   } catch (err) {
-    toast.add({ title: 'Pratinjau gagal', description: err.message, color: 'error', icon: 'i-lucide-circle-alert' })
+    previewError.value = err
   } finally {
     busy.value = false
   }
@@ -73,12 +95,7 @@ async function commit() {
   busy.value = true
   try {
     const result = await monthlyPlansApi.commit(selectedFile.value, month.value)
-    toast.add({
-      title: `${formatNumber(result.rowCount)} baris rencana ${result.month} tersimpan`,
-      description: result.replacedCount > 0 ? `Menggantikan ${formatNumber(result.replacedCount)} baris rencana lama bulan ini` : undefined,
-      color: 'success',
-      icon: 'i-lucide-check'
-    })
+    saved.value = result
     file.value = null // watcher di atas mengosongkan pratinjau
   } catch (err) {
     toast.add({ title: 'Tidak disimpan', description: err.message, color: 'error', icon: 'i-lucide-circle-alert' })
@@ -86,89 +103,181 @@ async function commit() {
     busy.value = false
   }
 }
+
+// Kembali ke langkah 1; bulan dibiarkan karena biasanya sama
+function restart() {
+  saved.value = null
+  file.value = null
+  rows.value = []
+}
+
+const downloading = ref(false)
+
+async function downloadTemplate() {
+  downloading.value = true
+  try {
+    const url = URL.createObjectURL(await monthlyPlansApi.template())
+    const link = Object.assign(document.createElement('a'), { href: url, download: 'templat-rencana-bulanan.xlsx' })
+    link.click()
+    URL.revokeObjectURL(url)
+  } catch (err) {
+    toast.add({ title: 'Templat gagal diunduh', description: err.message, color: 'error', icon: 'i-lucide-circle-alert' })
+  } finally {
+    downloading.value = false
+  }
+}
 </script>
 
 <template>
   <UDashboardPanel id="monthly-plan-upload">
     <template #header>
-      <UDashboardNavbar title="Rencana bulanan">
-        <template #leading>
-          <UDashboardSidebarCollapse />
-        </template>
-      </UDashboardNavbar>
+      <PageNavbar title="Rencana bulanan">
+        <UButton
+          label="Unduh templat"
+          aria-label="Unduh templat Excel"
+          icon="i-lucide-download"
+          color="neutral"
+          variant="outline"
+          :ui="{ label: 'hidden sm:inline' }"
+          :loading="downloading"
+          @click="downloadTemplate"
+        />
+      </PageNavbar>
     </template>
 
     <template #body>
-      <div class="flex flex-wrap items-end gap-3">
-        <UFormField label="Bulan" required>
-          <UInput v-model="month" type="month" class="w-44" />
-        </UFormField>
-        <UFileUpload
-          v-model="file"
-          accept=".xlsx"
-          label="Pilih berkas rencana (.xlsx)"
-          description="Kolom: Tanggal, Mesin, Part, Shift, Rencana, CT (detik), Dandori (menit)"
-          layout="list"
-          class="min-w-72 flex-1"
-        />
-        <UButton
-          label="Pratinjau"
-          icon="i-lucide-scan-search"
-          :disabled="!selectedFile || !month"
-          :loading="busy"
-          @click="preview"
-        />
-        <UButton
-          label="Simpan semua"
-          icon="i-lucide-save"
-          color="success"
-          :disabled="!rows.length || errorCount > 0"
-          :loading="busy"
-          @click="commit"
-        />
-      </div>
-
-      <div v-if="rows.length" class="flex flex-wrap items-center gap-4">
-        <span class="tabular-nums">{{ formatNumber(rows.length) }} baris, {{ formatNumber(errorCount) }} bermasalah</span>
-        <USwitch v-model="onlyErrors" label="Tampilkan yang bermasalah saja" />
-      </div>
-
-      <UAlert
-        v-if="errorCount"
-        color="warning"
-        variant="subtle"
-        icon="i-lucide-triangle-alert"
-        :title="`${errorCount} baris bermasalah. Perbaiki berkasnya, lalu pratinjau ulang.`"
-        description="Nomor di kolom Baris adalah nomor baris di Excel."
+      <!-- Penunjuk posisi; pindah langkah lewat tombol di bawah -->
+      <UStepper
+        :model-value="step"
+        :items="STEPS"
+        size="sm"
+        class="pointer-events-none mx-auto w-full max-w-3xl"
+        :ui="{ description: 'hidden sm:block' }"
+        inert
       />
 
-      <UTable
-        v-if="rows.length"
-        :data="shown"
-        :columns="columns"
-        class="shrink-0"
-      >
-        <template #result-cell="{ row }">
-          <UBadge
-            v-if="!row.original.errors.length"
-            color="success"
-            variant="subtle"
-            icon="i-lucide-check"
-            label="OK"
+      <!-- 1. Pilih berkas -->
+      <UCard v-if="step === 'file'" class="mx-auto w-full max-w-3xl" :ui="{ body: 'flex flex-col gap-5' }">
+        <UFormField label="Bulan rencana" help="Rencana bulan ini yang sudah tersimpan akan diganti seluruhnya." required>
+          <MonthPicker v-model="month" class="w-full sm:w-56" />
+        </UFormField>
+        <UFormField label="Berkas Excel" required>
+          <UFileUpload
+            v-model="file"
+            accept=".xlsx"
+            icon="i-lucide-file-spreadsheet"
+            label="Seret berkas ke sini atau klik untuk memilih"
+            description="Berkas .xlsx, maksimal 2 MB. Kolom: Tanggal, Mesin, Part, Shift, Rencana, CT (detik), Dandori (menit)"
+            layout="list"
+            class="min-h-44 w-full"
           />
-          <ul v-else class="list-disc ps-4 text-sm text-error">
-            <li v-for="message in row.original.errors" :key="message">
-              {{ message }}
-            </li>
-          </ul>
+        </UFormField>
+
+        <LoadError
+          v-if="previewError"
+          title="Berkas tidak bisa dibaca"
+          :error="previewError"
+          :retry="false"
+        />
+
+        <template #footer>
+          <div class="flex justify-end">
+            <UButton
+              label="Periksa berkas"
+              trailing-icon="i-lucide-arrow-right"
+              :disabled="!selectedFile || !month"
+              :loading="busy"
+              @click="preview"
+            />
+          </div>
         </template>
-      </UTable>
+      </UCard>
+
+      <!-- 2. Periksa -->
+      <template v-else-if="step === 'review'">
+        <UAlert
+          v-if="errorCount"
+          color="warning"
+          variant="subtle"
+          icon="i-lucide-triangle-alert"
+          :title="`${formatNumber(errorCount)} dari ${formatNumber(rows.length)} baris bermasalah`"
+          description="Belum ada yang disimpan. Perbaiki di Excel lalu unggah ulang; nomor di kolom Baris sama dengan nomor baris di Excel."
+        />
+        <UAlert
+          v-else
+          color="success"
+          variant="subtle"
+          icon="i-lucide-circle-check"
+          :title="`${formatNumber(rows.length)} baris siap disimpan untuk ${monthLabel}`"
+          :description="selectedFile?.name"
+        />
+
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <UTabs
+            v-model="shownRows"
+            :items="tabs"
+            :content="false"
+            color="neutral"
+            size="sm"
+            class="w-full sm:w-auto"
+          />
+          <div class="flex gap-2">
+            <UButton
+              label="Ganti berkas"
+              icon="i-lucide-arrow-left"
+              color="neutral"
+              variant="outline"
+              :disabled="busy"
+              @click="restart"
+            />
+            <UButton
+              label="Simpan semua"
+              icon="i-lucide-save"
+              :disabled="errorCount > 0"
+              :loading="busy"
+              @click="commit"
+            />
+          </div>
+        </div>
+
+        <UTable :data="shown" :columns="columns" class="shrink-0">
+          <template #result-cell="{ row }">
+            <UBadge
+              v-if="!row.original.errors.length"
+              color="success"
+              variant="subtle"
+              icon="i-lucide-check"
+              label="OK"
+            />
+            <ul v-else class="flex flex-col gap-1 text-sm whitespace-normal text-error">
+              <li v-for="message in row.original.errors" :key="message" class="flex gap-1.5">
+                <UIcon name="i-lucide-circle-alert" class="mt-0.5 size-4 shrink-0" />
+                {{ message }}
+              </li>
+            </ul>
+          </template>
+          <template #empty>
+            <UEmpty
+              icon="i-lucide-circle-check"
+              title="Tidak ada baris bermasalah"
+              variant="naked"
+              size="sm"
+            />
+          </template>
+        </UTable>
+      </template>
+
+      <!-- 3. Tersimpan -->
       <UEmpty
         v-else
-        icon="i-lucide-file-spreadsheet"
-        title="Belum ada pratinjau"
-        description="Pilih bulan dan berkas .xlsx, lalu tekan Pratinjau."
-        variant="naked"
+        icon="i-lucide-circle-check"
+        :title="`${formatNumber(saved.rowCount)} baris rencana ${formatDateOnly(`${saved.month}-01`, 'MMMM yyyy')} tersimpan`"
+        :description="saved.replacedCount > 0 ? `Menggantikan ${formatNumber(saved.replacedCount)} baris rencana lama. Langkah berikutnya: bentuk work order per tanggal.` : 'Langkah berikutnya: bentuk work order per tanggal.'"
+        :actions="[
+          { label: 'Bentuk work order', icon: 'i-lucide-calendar-plus', to: '/work-orders?action=generate' },
+          { label: 'Unggah berkas lain', icon: 'i-lucide-file-up', color: 'neutral', variant: 'outline', onClick: restart }
+        ]"
+        class="mx-auto w-full max-w-3xl"
       />
     </template>
   </UDashboardPanel>

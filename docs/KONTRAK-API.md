@@ -192,7 +192,7 @@ Unggah Excel dua langkah. Semua butuh `workorder:write`.
 | POST | `/monthly-plans/commit` | sama dengan preview | `201 { data: { month, rowCount, replacedCount } }`, atau `422 PLAN_HAS_ERRORS` |
 | GET | `/monthly-plans?month=YYYY-MM&page=&limit=` | | `{ id, productionDate, machineId, itemId, shiftId, plannedQty, plannedCtSec, plannedDandoriMin, machine, item, shift }` |
 
-Format berkas: sheet pertama, baris 1 judul kolom `Tanggal | Mesin | Part | Shift | Rencana | CT (detik) | Dandori (menit)`, data mulai baris 2, baris kosong dilewati. Tanggal boleh sel tanggal Excel, teks `YYYY-MM-DD`, atau `DD/MM/YYYY`. CT kosong = CT item, Dandori kosong = 0. Contoh berkas: `docs/contoh/rencana-2026-12-bersih.xlsx` (81 baris) dan `…-bermasalah.xlsx` (81 baris, 8 bermasalah), disalin dari repo BE (`npm run contoh:rencana`). Templat kosong: `GET /monthly-plans/template` (hanya BE).
+Format berkas: sheet pertama, baris 1 judul kolom `Tanggal | Mesin | Part | Shift | Rencana | CT (detik) | Dandori (menit)`, data mulai baris 2, baris kosong dilewati. Tanggal boleh sel tanggal Excel, teks `YYYY-MM-DD`, atau `DD/MM/YYYY`. CT kosong = CT item, Dandori kosong = 0. Contoh berkas: `docs/contoh/rencana-2026-12-bersih.xlsx` (81 baris) dan `…-bermasalah.xlsx` (81 baris, 8 bermasalah), disalin dari repo BE (`npm run contoh:rencana`). Templat kosong: `GET /monthly-plans/template`, tombol **Unduh templat** di `/plans/upload`.
 
 Baris pratinjau: `{ line, date, machineCode, partNumber, shiftName, plannedQty, plannedCtSec, plannedDandoriMin, errors: string[] }`. `line` adalah nomor baris di Excel. CT kosong diisi CT standar item; dandori kosong = 0.
 

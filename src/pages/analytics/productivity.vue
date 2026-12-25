@@ -114,29 +114,14 @@ function onExportXlsx() {
     @retry="reload"
   >
     <template #actions>
-      <UButton
-        label="PNG"
-        aria-label="Unduh grafik PNG"
-        :ui="{ label: 'hidden sm:inline' }"
-        icon="i-lucide-image-down"
-        color="neutral"
-        variant="outline"
+      <ExportMenu
         :disabled="series.length === 0"
-        @click="downloadChart(chart, exportName('produktivitas', filter))"
-      />
-      <UButton
-        label="Excel"
-        aria-label="Unduh Excel"
-        :ui="{ label: 'hidden sm:inline' }"
-        icon="i-lucide-file-spreadsheet"
-        color="neutral"
-        variant="outline"
-        :disabled="series.length === 0"
-        @click="onExportXlsx"
+        @png="downloadChart(chart, exportName('produktivitas', filter))"
+        @xlsx="onExportXlsx"
       />
     </template>
 
-    <div class="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+    <KpiGrid>
       <KpiCard
         label="Aktual"
         target-label="rencana"
@@ -163,7 +148,7 @@ function onExportXlsx() {
         :formatter="formatPercent"
         icon="i-lucide-badge-check"
       />
-    </div>
+    </KpiGrid>
 
     <UPageCard title="Aktual, rencana, dan OK ratio" description="Klik batang Aktual untuk melihat shoot-nya" variant="subtle">
       <ChartBase

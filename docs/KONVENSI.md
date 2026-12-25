@@ -46,6 +46,9 @@ utils/        fungsi murni tanpa Vue: tanggal, format, ekspor
 - **Halaman tidak memanggil `client.get()` langsung.** Buat fungsi di `api/<entitas>.js`, sehingga bila kontrak BE berubah cukup satu berkas yang diubah. Fungsi itu juga membuka amplop `{ data, meta }`.
 - **Halaman tidak memanggil `io()` langsung.** Pakai `useSocket('/namespace')`, yang mengambil koneksi dari `realtime/socket.js`.
 - **Masterdata baru:** salin pola `pages/masterdata/shifts.vue` + `api/shifts.js`. Daftar memakai `useCrudList`.
+- **Halaman ber-sidebar** memakai `UDashboardPanel` + `PageNavbar`; aksi halaman di slot bawaan `PageNavbar`, tab di `UDashboardToolbar`, filter di awal isi halaman.
+- **Pakai komponen bersama** sebelum membuat yang baru: `LoadError` (gagal memuat), `UEmpty` (kosong), `ListFooter` (paginasi), `DatePicker`/`TimePicker`/`MonthPicker` (bukan `type="date"`), `useConfirm()` (konfirmasi).
+- **Tombol modal** di slot `#footer` dengan `:ui="{ footer: 'justify-end' }"`: Batal (`outline`, netral) lalu aksi utama.
 - **Hak akses memakai izin, bukan peran.** Halaman diatur di `definePage({ meta: { permission: 'masterdata:read' } })`; tombol diperiksa dengan `auth.can('masterdata:write')`. Tambahkan juga menunya di `config/menu.js` dengan izin yang sama. Jangan pernah menulis `if (auth.role === 'Admin')`.
 
 ## 4. Aturan kode

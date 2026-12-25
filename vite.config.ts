@@ -71,6 +71,18 @@ export default defineConfig(({ command }) => ({
         colors: {
           primary: 'green',
           neutral: 'zinc'
+        },
+        // Gaya tabel template dashboard Nuxt UI: judul kolom dalam bilah
+        // membulat. Diatur di sini agar semua tabel sama tanpa `:ui` per halaman.
+        table: {
+          slots: {
+            base: 'border-separate border-spacing-0',
+            thead: '[&>tr]:bg-elevated/50 [&>tr]:after:content-none',
+            tbody: 'divide-y-0 [&>tr]:last:[&>td]:border-b-0',
+            th: 'py-2 font-medium first:rounded-l-lg last:rounded-r-lg border-y border-default first:border-l last:border-r',
+            td: 'py-3 border-b border-default',
+            separator: 'h-0'
+          }
         }
       }
     })

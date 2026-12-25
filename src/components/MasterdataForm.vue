@@ -1,9 +1,10 @@
 <script setup>
-import { computed, reactive, ref, useTemplateRef } from 'vue'
+import { computed, reactive, ref, useId, useTemplateRef } from 'vue'
 import { z } from 'zod'
 import { createMasterdataApi } from '../api/masterdata'
 import { CONFLICT_FIELDS } from '../config/masterdata'
 import { setFormErrors } from '../utils/formErrors'
+import PasswordInput from './PasswordInput.vue'
 
 const props = defineProps({
   config: { type: Object, required: true },
@@ -14,6 +15,7 @@ const toast = useToast()
 const fields = props.config.fields
 const api = createMasterdataApi(props.config.resource, fields.map(field => field.key))
 const form = useTemplateRef('form')
+const formId = useId() // tombol Simpan ada di kaki modal, di luar <form>
 const modalOpen = ref(false)
 const editingId = ref(null)
 const saving = ref(false)
@@ -41,7 +43,6 @@ const schema = computed(() => z.object(Object.fromEntries(fields.map((field) => 
   return [field.key, fieldSchema]
 }))))
 
-
 function defaultValue(field) {
   if (field.type === 'number') return 1
   if (field.type === 'multi-select') return []
@@ -52,6 +53,12 @@ function defaultValue(field) {
 const state = reactive(Object.fromEntries(fields.map(field => [field.key, defaultValue(field)])))
 const modalTitle = computed(() => `${editingId.value === null ? 'Tambah' : 'Ubah'} ${props.config.singular}`)
 
+function fieldHelp(field) {
+  if (editingId.value === null) return undefined
+  if (field.readonlyOnEdit) return 'Tidak bisa diubah setelah dibuat.'
+  if (field.type === 'password') return 'Kosongkan bila tidak diganti.'
+  return undefined
+}
 
 function openCreate() {
   editingId.value = null
@@ -83,7 +90,7 @@ async function onSubmit(event) {
     }
     modalOpen.value = false
   } catch (err) {
-    if (!setFormErrors(form.value, err, CONFLICT_FIELDS)) toast.add({ title: err.message, color: 'error' })
+    if (!setFormErrors(form.value, err, CONFLICT_FIELDS)) toast.add({ title: `${props.config.title} gagal disimpan`, description: err.message, color: 'error', icon: 'i-lucide-circle-alert' })
   } finally {
     saving.value = false
   }
@@ -93,9 +100,10 @@ defineExpose({ openCreate, openEdit })
 </script>
 
 <template>
-  <UModal v-model:open="modalOpen" :title="modalTitle">
+  <UModal v-model:open="modalOpen" :title="modalTitle" :ui="{ footer: 'justify-end' }">
     <template #body>
       <UForm
+        :id="formId"
         ref="form"
         :schema="schema"
         :state="state"
@@ -107,10 +115,16 @@ defineExpose({ openCreate, openEdit })
           :key="field.key"
           :label="field.label"
           :name="field.key"
+          :help="fieldHelp(field)"
           :required="!field.optional && field.type !== 'multi-select' && (field.type !== 'password' || editingId === null)"
         >
+          <PasswordInput
+            v-if="field.type === 'password'"
+            v-model="state[field.key]"
+            autocomplete="new-password"
+          />
           <UInput
-            v-if="!field.type || ['email', 'password'].includes(field.type)"
+            v-else-if="!field.type || field.type === 'email'"
             v-model="state[field.key]"
             :type="field.type ?? 'text'"
             :placeholder="field.placeholder"
@@ -142,17 +156,21 @@ defineExpose({ openCreate, openEdit })
             class="w-full"
           />
         </UFormField>
-
-        <div class="flex justify-end gap-2">
-          <UButton
-            label="Batal"
-            color="neutral"
-            variant="outline"
-            @click="modalOpen = false"
-          />
-          <UButton type="submit" label="Simpan" :loading="saving" />
-        </div>
       </UForm>
+    </template>
+    <template #footer>
+      <UButton
+        label="Batal"
+        color="neutral"
+        variant="outline"
+        @click="modalOpen = false"
+      />
+      <UButton
+        type="submit"
+        :form="formId"
+        label="Simpan"
+        :loading="saving"
+      />
     </template>
   </UModal>
 </template>

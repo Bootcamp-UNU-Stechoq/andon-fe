@@ -4,11 +4,13 @@
 // PENTING: menu hanya menyembunyikan tautan. Yang benar-benar menjaga halaman
 // adalah meta.permission di definePage() setiap halaman (diperiksa
 // router/guards.js), jadi isi keduanya dengan izin yang sama.
+//
+// `bottom: true` menaruh menu di kelompok bawah sidebar, terpisah dari menu harian.
 
 export const menuItems = [
   { label: 'Beranda', icon: 'i-lucide-house', to: '/' },
   { label: 'Operator Playground', icon: 'i-lucide-hand', to: '/playground', permission: 'production:operate' },
-  // `badge: 'approvals'` diisi jumlah WO yang menunggu persetujuan (layouts/default.vue)
+  // `badge: 'approvals'` diisi jumlah WO yang menunggu persetujuan (stores/attention.js)
   { label: 'Work order', icon: 'i-lucide-clipboard-list', to: '/work-orders', permission: 'workorder:read', badge: 'approvals' },
   { label: 'Rencana bulanan', icon: 'i-lucide-calendar-range', to: '/plans/upload', permission: 'workorder:write' },
   { label: 'Andon', icon: 'i-lucide-monitor', to: '/andon', permission: 'andon:read' },
@@ -25,7 +27,6 @@ export const menuItems = [
   {
     label: 'Masterdata',
     icon: 'i-lucide-database',
-    defaultOpen: true,
     children: [
       { label: 'Peran', to: '/masterdata/roles', permission: 'masterdata:read' },
       { label: 'Pengguna', to: '/masterdata/users', permission: 'user:read' },
@@ -37,13 +38,14 @@ export const menuItems = [
       { label: 'Defect', to: '/masterdata/defects', permission: 'masterdata:read' }
     ]
   },
-  { label: 'Riwayat perubahan', icon: 'i-lucide-history', to: '/audit', permission: 'audit:read' },
+  { label: 'Riwayat perubahan', icon: 'i-lucide-history', to: '/audit', permission: 'audit:read', bottom: true },
   // Halaman contoh hanya untuk pengembangan. Rutenya juga tidak ikut ke hasil
   // build (lihat `exclude` di vite.config.ts).
   ...(import.meta.env.DEV
     ? [{
         label: 'Contoh',
         icon: 'i-lucide-flask-conical',
+        bottom: true,
         children: [
           { label: 'Galeri grafik', to: '/contoh/grafik' },
           { label: 'Antrean event', to: '/contoh/antrean', permission: 'production:operate' }

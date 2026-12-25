@@ -15,6 +15,8 @@ import { z } from 'zod'
 import * as shiftSessionsApi from '../api/shiftSessions'
 import { formatWib, wibToUtc } from '../utils/date'
 import { setFormErrors } from '../utils/formErrors'
+import DatePicker from './DatePicker.vue'
+import TimePicker from './TimePicker.vue'
 
 const open = defineModel('open', { type: Boolean, default: false })
 const props = defineProps({ row: { type: Object, default: null } })
@@ -22,7 +24,12 @@ const emit = defineEmits(['finished'])
 
 const toast = useToast()
 const form = useTemplateRef('form')
-const state = reactive({ finishedAt: '', reason: '' })
+// finishedAt = 'yyyy-MM-ddTHH:mm' WIB, digabung dari dua isian tanggal dan jam
+const state = reactive({ date: '', time: '', reason: '' })
+const formState = computed(() => ({
+  finishedAt: state.date && state.time ? `${state.date}T${state.time}` : '',
+  reason: state.reason
+}))
 const saving = ref(false)
 const errorMessage = ref('')
 
@@ -31,7 +38,7 @@ const schema = z.object({
   reason: z.string().trim().min(1, 'Alasan wajib diisi').max(500, 'Maksimal 500 karakter')
 })
 
-// Nilai input datetime-local ('yyyy-MM-ddTHH:mm') selalu dibaca sebagai WIB
+// 'yyyy-MM-ddTHH:mm' selalu dibaca sebagai WIB
 const toLocal = iso => formatWib(iso, 'yyyy-MM-dd\'T\'HH:mm')
 
 // Jam di layar hanya sampai menit, sedangkan saran BE sampai detik. Bila
@@ -55,7 +62,7 @@ watch(open, (isOpen) => {
   if (!isOpen || !props.row?.session) return
   const iso = props.row.session.suggestedFinishAt ?? new Date().toISOString()
   suggested = { iso, local: toLocal(iso) }
-  state.finishedAt = suggested.local
+  ;[state.date, state.time] = suggested.local.split('T')
   state.reason = ''
   errorMessage.value = ''
 })
@@ -91,12 +98,19 @@ async function onSubmit(event) {
 </script>
 
 <template>
-  <UModal v-model:open="open" title="Akhiri paksa shift" :description="description">
+  <UModal
+    v-model:open="open"
+    title="Akhiri paksa shift"
+    :description="description"
+    :dismissible="!saving"
+    :ui="{ footer: 'justify-end' }"
+  >
     <template #body>
       <UForm
+        id="force-finish-form"
         ref="form"
         :schema="schema"
-        :state="state"
+        :state="formState"
         class="space-y-4"
         @submit="onSubmit"
       >
@@ -113,13 +127,22 @@ async function onSubmit(event) {
           help="Saran: jam selesai shift atau kejadian terakhir di mesin. Jam setelah ini tidak dihitung sebagai waktu kerja."
           required
         >
-          <UInput v-model="state.finishedAt" type="datetime-local" class="w-full" />
+          <div class="grid grid-cols-2 gap-2">
+            <DatePicker v-model="state.date" aria-label="Tanggal selesai" class="w-full" />
+            <TimePicker v-model="state.time" aria-label="Jam selesai" class="w-full" />
+          </div>
         </UFormField>
-        <UFormField label="Alasan" name="reason" required>
+        <UFormField
+          label="Alasan"
+          name="reason"
+          :hint="`${state.reason.length}/500`"
+          required
+        >
           <UTextarea
             v-model="state.reason"
             :rows="3"
             :maxlength="500"
+            autoresize
             placeholder="Contoh: operator pulang tanpa menekan Finish shift"
             class="w-full"
           />
@@ -131,21 +154,23 @@ async function onSubmit(event) {
           icon="i-lucide-circle-alert"
           :title="errorMessage"
         />
-        <div class="flex justify-end gap-2">
-          <UButton
-            label="Batal"
-            color="neutral"
-            variant="ghost"
-            @click="open = false"
-          />
-          <UButton
-            type="submit"
-            label="Akhiri shift"
-            color="error"
-            :loading="saving"
-          />
-        </div>
       </UForm>
+    </template>
+    <template #footer>
+      <UButton
+        label="Batal"
+        color="neutral"
+        variant="outline"
+        @click="open = false"
+      />
+      <UButton
+        type="submit"
+        form="force-finish-form"
+        label="Akhiri shift"
+        icon="i-lucide-flag"
+        color="error"
+        :loading="saving"
+      />
     </template>
   </UModal>
 </template>

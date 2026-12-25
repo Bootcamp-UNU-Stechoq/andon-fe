@@ -10,11 +10,14 @@ import { listOptions } from '../api/lookups'
 import { ALL, useCrudList } from '../composables/useCrudList'
 import { AUDIT_ENTITIES, auditFieldLabel, auditValue } from '../config/audit'
 import { formatWib } from '../utils/date'
-import FilterToolbar from '../components/FilterToolbar.vue'
+import DatePicker from '../components/DatePicker.vue'
+import ListFooter from '../components/ListFooter.vue'
+import LoadError from '../components/LoadError.vue'
+import PageNavbar from '../components/PageNavbar.vue'
 
 definePage({ meta: { title: 'Riwayat perubahan', permission: 'audit:read' } })
 
-const { rows, meta, loading, error, reload, page, filters } = useCrudList(
+const { rows, meta, loading, error, reload, page, limit, filters } = useCrudList(
   auditApi.list,
   { filters: { entity: ALL, userId: ALL, from: '', to: '' } }
 )
@@ -51,16 +54,21 @@ const isFiltered = computed(() => filters.entity !== ALL || filters.userId !== A
 function resetFilters() {
   Object.assign(filters, { entity: ALL, userId: ALL, from: '', to: '' })
 }
+
+// Baris UTimeline; isi perubahannya digambar slot description
+const items = computed(() => rows.value.map(entry => ({
+  value: entry.id,
+  entry,
+  icon: entry.action === 'CREATE' ? 'i-lucide-plus' : 'i-lucide-pencil',
+  date: `${formatWib(entry.createdAt)} WIB`
+})))
 </script>
 
 <template>
   <UDashboardPanel id="audit">
     <template #header>
-      <UDashboardNavbar title="Riwayat perubahan">
-        <template #leading>
-          <UDashboardSidebarCollapse />
-        </template>
-        <template #right>
+      <PageNavbar title="Riwayat perubahan">
+        <UTooltip text="Muat ulang">
           <UButton
             icon="i-lucide-refresh-cw"
             color="neutral"
@@ -69,10 +77,12 @@ function resetFilters() {
             :loading="loading"
             @click="reload"
           />
-        </template>
-      </UDashboardNavbar>
+        </UTooltip>
+      </PageNavbar>
+    </template>
 
-      <FilterToolbar>
+    <template #body>
+      <div class="flex flex-wrap items-center gap-2">
         <USelect
           v-model="filters.entity"
           :items="entityOptions"
@@ -86,17 +96,19 @@ function resetFilters() {
           aria-label="Filter pelaku"
           class="min-w-36 flex-1 sm:w-48 sm:flex-none"
         />
-        <UInput
+        <DatePicker
           v-model="filters.from"
-          type="date"
+          prefix="Dari"
+          clearable
           aria-label="Dari tanggal"
-          class="min-w-36 flex-1 sm:w-40 sm:flex-none"
+          class="min-w-48 flex-1 sm:w-52 sm:flex-none"
         />
-        <UInput
+        <DatePicker
           v-model="filters.to"
-          type="date"
+          prefix="Sampai"
+          clearable
           aria-label="Sampai tanggal"
-          class="min-w-36 flex-1 sm:w-40 sm:flex-none"
+          class="min-w-48 flex-1 sm:w-52 sm:flex-none"
         />
         <UButton
           v-if="isFiltered"
@@ -106,21 +118,22 @@ function resetFilters() {
           variant="ghost"
           @click="resetFilters"
         />
-      </FilterToolbar>
-    </template>
+      </div>
 
-    <template #body>
-      <UAlert
+      <LoadError
         v-if="error"
-        color="error"
-        variant="subtle"
-        icon="i-lucide-circle-alert"
         title="Riwayat gagal dimuat"
-        :description="error.message"
-        :actions="[{ label: 'Coba lagi', icon: 'i-lucide-refresh-cw', color: 'error', variant: 'outline', onClick: reload }]"
+        :error="error"
+        @retry="reload"
       />
-      <div v-else-if="loading && !rows.length" class="flex flex-col gap-3" aria-busy="true">
-        <USkeleton v-for="n in 5" :key="n" class="h-20" />
+      <div v-else-if="loading && !rows.length" class="flex flex-col gap-6" aria-busy="true">
+        <div v-for="n in 5" :key="n" class="flex gap-3">
+          <USkeleton class="size-8 rounded-full" />
+          <div class="grid flex-1 gap-2">
+            <USkeleton class="h-4 w-32" />
+            <USkeleton class="h-4 w-64" />
+          </div>
+        </div>
       </div>
       <UEmpty
         v-else-if="!rows.length"
@@ -130,51 +143,47 @@ function resetFilters() {
         variant="naked"
       />
 
-      <ol v-else class="flex flex-col divide-y divide-default rounded-lg ring ring-default">
-        <li v-for="entry in rows" :key="entry.id" class="flex flex-col gap-2 p-4">
-          <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-            <UBadge
-              :label="entry.action === 'CREATE' ? 'Ditambahkan' : 'Diubah'"
-              :color="entry.action === 'CREATE' ? 'success' : 'info'"
-              :icon="entry.action === 'CREATE' ? 'i-lucide-plus' : 'i-lucide-pencil'"
-              variant="subtle"
-            />
-            <span class="font-medium text-highlighted">{{ AUDIT_ENTITIES[entry.entity] ?? entry.entity }} · {{ entry.entityLabel }}</span>
-            <span class="text-sm text-muted sm:ms-auto">{{ entry.user?.name ?? 'Sistem' }} · {{ formatWib(entry.createdAt) }} WIB</span>
-          </div>
-          <dl class="grid gap-x-6 gap-y-1 text-sm md:grid-cols-2">
+      <UTimeline
+        v-else
+        :items="items"
+        color="neutral"
+        class="max-w-4xl"
+      >
+        <template #title="{ item: { entry } }">
+          <span class="font-semibold">{{ entry.user?.name ?? 'Sistem' }}</span>
+          <span class="font-normal text-muted">{{ entry.action === 'CREATE' ? ' menambahkan ' : ' mengubah ' }}</span>
+          {{ (AUDIT_ENTITIES[entry.entity] ?? entry.entity).toLowerCase() }} {{ entry.entityLabel }}
+        </template>
+        <template #description="{ item: { entry } }">
+          <dl class="mt-2 grid gap-x-6 gap-y-1.5 rounded-lg bg-elevated/50 px-3 py-2 md:grid-cols-2">
             <div v-for="change in entry.changes" :key="change.field" class="flex flex-wrap gap-x-2">
               <dt class="text-muted">
-                {{ auditFieldLabel(entry.entity, change.field) }}:
+                {{ auditFieldLabel(entry.entity, change.field) }}
               </dt>
-              <dd class="min-w-0 wrap-break-word">
+              <dd class="min-w-0 wrap-break-word text-highlighted">
                 <template v-if="change.field === 'password'">
                   diganti
                 </template>
                 <template v-else>
                   <template v-if="entry.action !== 'CREATE'">
                     <span class="text-muted line-through">{{ auditValue(entry.entity, change.field, change.from, names) }}</span>
-                    <UIcon name="i-lucide-arrow-right" class="mx-1 inline size-3.5 align-middle" aria-label="menjadi" />
+                    <UIcon name="i-lucide-arrow-right" class="mx-1.5 inline size-3.5 align-middle text-dimmed" aria-label="menjadi" />
                   </template>
-                  <span class="font-medium text-highlighted">{{ auditValue(entry.entity, change.field, change.to, names) }}</span>
+                  {{ auditValue(entry.entity, change.field, change.to, names) }}
                 </template>
               </dd>
             </div>
           </dl>
-        </li>
-      </ol>
+        </template>
+      </UTimeline>
 
-      <div v-if="!error" class="mt-auto flex flex-wrap items-center justify-between gap-3 border-t border-default pt-4">
-        <p class="text-sm text-muted">
-          Total {{ meta.total }} perubahan
-        </p>
-        <UPagination
-          v-if="meta.total > meta.limit"
-          v-model:page="page"
-          :total="meta.total"
-          :items-per-page="meta.limit"
-        />
-      </div>
+      <ListFooter
+        v-if="!error"
+        v-model:page="page"
+        v-model:limit="limit"
+        :total="meta.total"
+        noun="perubahan"
+      />
     </template>
   </UDashboardPanel>
 </template>

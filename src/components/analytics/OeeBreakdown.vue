@@ -13,6 +13,7 @@
 import { computed, ref, watch } from 'vue'
 import { oeeBreakdown } from '../../api/reports'
 import { normalizeError } from '../../api/errors'
+import LoadError from '../LoadError.vue'
 import { formatDateOnly, formatWib } from '../../utils/date'
 import { formatDuration, formatNumber, formatPcs, formatPercent } from '../../utils/format'
 
@@ -100,14 +101,11 @@ const defectColumns = [
 
 <template>
   <div class="flex flex-col gap-4">
-    <UAlert
+    <LoadError
       v-if="error"
-      color="error"
-      variant="subtle"
-      icon="i-lucide-circle-alert"
       title="Rincian OEE gagal dimuat"
-      :description="error.message"
-      :actions="[{ label: 'Coba lagi', icon: 'i-lucide-refresh-cw', color: 'error', variant: 'outline', onClick: load }]"
+      :error="error"
+      @retry="load"
     />
 
     <USkeleton v-else-if="loading && !data" class="h-64" />

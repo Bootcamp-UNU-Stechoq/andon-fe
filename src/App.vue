@@ -53,14 +53,15 @@ function reload() {
   <Suspense>
     <!-- Teks bawaan komponen Nuxt UI (Cari…, Tidak ada data, dll.) dalam bahasa Indonesia -->
     <UApp :locale="id">
-      <div
+      <UBanner
         v-if="!online"
+        color="warning"
+        icon="i-lucide-wifi-off"
+        title="Perangkat tidak terhubung ke jaringan. Data di layar bisa usang."
         role="status"
-        class="fixed inset-x-0 top-0 z-100 flex items-center justify-center gap-2 bg-warning px-4 py-1.5 text-sm font-medium text-inverted"
-      >
-        <UIcon name="i-lucide-wifi-off" class="size-4 shrink-0" />
-        Perangkat tidak terhubung ke jaringan. Data di layar bisa usang.
-      </div>
+        data-offline-banner
+        class="sticky top-0 z-10"
+      />
 
       <UEmpty
         v-if="crashed"

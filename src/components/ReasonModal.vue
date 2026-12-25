@@ -30,13 +30,19 @@ watch(open, (value) => {
 </script>
 
 <template>
-  <UModal v-model:open="open" :title="props.title" :description="props.description">
+  <UModal
+    v-model:open="open"
+    :title="props.title"
+    :description="props.description"
+    :ui="{ footer: 'justify-end' }"
+  >
     <template #body>
-      <UFormField label="Alasan" required>
+      <UFormField label="Alasan" :hint="`${reason.length}/500`" required>
         <UTextarea
           v-model="reason"
           :rows="3"
           :maxlength="500"
+          autoresize
           autofocus
           class="w-full"
         />
@@ -44,22 +50,20 @@ watch(open, (value) => {
     </template>
 
     <template #footer>
-      <div class="flex w-full justify-end gap-2">
-        <UButton
-          label="Batal"
-          color="neutral"
-          variant="ghost"
-          @click="open = false"
-        />
-        <!-- Alasan yang hanya berisi spasi dianggap kosong -->
-        <UButton
-          :label="props.confirmLabel"
-          color="error"
-          :disabled="!reason.trim()"
-          :loading="props.loading"
-          @click="emit('confirm', reason.trim())"
-        />
-      </div>
+      <UButton
+        label="Kembali"
+        color="neutral"
+        variant="outline"
+        @click="open = false"
+      />
+      <!-- Alasan yang hanya berisi spasi dianggap kosong -->
+      <UButton
+        :label="props.confirmLabel"
+        color="error"
+        :disabled="!reason.trim()"
+        :loading="props.loading"
+        @click="emit('confirm', reason.trim())"
+      />
     </template>
   </UModal>
 </template>

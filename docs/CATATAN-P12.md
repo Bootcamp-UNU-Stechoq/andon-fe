@@ -1,14 +1,14 @@
 # Catatan P12 · Kelas Produksi
 
-Penyempurnaan dari P05–P11 tanpa mengubah kontrak lama. Endpoint barunya ada di [KONTRAK-API bagian 12](KONTRAK-API.md#12-kelas-produksi-be-p12), alasannya di [KEPUTUSAN #83–96](KEPUTUSAN.md). Butuh BE branch `feat/p12-production-grade` (termasuk migrasinya) atau `pnpm mock`.
+Penyempurnaan dari P05–P11 tanpa mengubah kontrak lama. Endpoint barunya ada di [KONTRAK-API bagian 12](KONTRAK-API.md#12-kelas-produksi-be-p12), alasannya di [KEPUTUSAN #83–104](KEPUTUSAN.md). Butuh BE branch `feat/p12-production-grade` (termasuk migrasinya) atau `pnpm mock`.
 
 ## Yang berubah untuk pengguna
 
 | Peran | Baru |
 | --- | --- |
-| Semua | Beranda sesuai peran, ganti kata sandi, tampilan ponsel, banner saat offline, halaman 404 |
+| Semua | Beranda sesuai peran, pencarian cepat (`Ctrl`/`⌘` `K`), ganti kata sandi, tampilan ponsel, banner saat offline, halaman 404 |
 | Operator | Pilih WO lewat kartu besar, melanjutkan shift dari Beranda, layar tidak padam, getar saat Shoot |
-| Supervisor | Papan seluruh mesin, daftar "Perlu tindakan", toast saat mesin berhenti, setujui banyak WO, akhiri paksa shift yang lupa ditutup |
+| Supervisor | Papan seluruh mesin yang bisa disaring per keadaan, daftar "Perlu tindakan" dari lonceng di semua halaman, unggah rencana bertahap dengan templat, toast saat mesin berhenti, setujui banyak WO, akhiri paksa shift yang lupa ditutup |
 | Admin | Riwayat perubahan masterdata dan pengguna |
 | Display | Papan TV `/andon/semua` |
 
@@ -27,6 +27,10 @@ Penyempurnaan dari P05–P11 tanpa mengubah kontrak lama. Endpoint barunya ada d
 | 9 | Admin menonaktifkan akun Display saat TV menyala | Layar kembali ke login |
 | 10 | Buka semua halaman di lebar 390 px, mode terang dan gelap | Tidak ada geser horizontal; teks terbaca |
 | 11 | `pnpm build && pnpm preview`, buka tab Network | Tidak ada permintaan ke domain lain |
+| 12 | `Ctrl`/`⌘` `K`, ketik nomor WO, Enter | Detail WO terbuka |
+| 13 | Nonaktifkan mesin dari menu titik tiga | Diminta konfirmasi; bila mesin masih dipakai, modal tetap terbuka dengan pesan BE |
+| 14 | Unduh templat, isi satu baris salah, unggah | Tab "Bermasalah" terbuka, Simpan terkunci sampai berkas diperbaiki |
+| 15 | Atur filter di laporan OEE, pindah ke tab Downtime | Filter ikut terbawa |
 
 ## Batas yang diketahui
 

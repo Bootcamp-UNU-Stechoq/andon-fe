@@ -27,9 +27,10 @@ export const MASTERDATA_CONFIG = {
     singular: 'pengguna',
     icon: 'i-lucide-users',
     fields: [
-      { key: 'nik', label: 'NIK', pattern: /^[A-Za-z0-9-]{1,20}$/, placeholder: 'Contoh: OP-001' },
       { key: 'name', label: 'Nama', placeholder: 'Nama lengkap' },
-      { key: 'email', label: 'Email', type: 'email', placeholder: 'nama@contoh.id' },
+      // Di tabel, email tampil di bawah nama (MasterdataCrud.vue)
+      { key: 'email', label: 'Email', type: 'email', placeholder: 'nama@contoh.id', table: false },
+      { key: 'nik', label: 'NIK', pattern: /^[A-Za-z0-9-]{1,20}$/, placeholder: 'Contoh: OP-001' },
       { key: 'password', label: 'Kata sandi', type: 'password', placeholder: 'Minimal 8 karakter', table: false },
       { key: 'roleId', label: 'Peran', type: 'select', lookup: '/roles' },
       { key: 'machineIds', label: 'Mesin', type: 'multi-select', lookup: '/machines' }

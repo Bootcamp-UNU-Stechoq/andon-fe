@@ -40,9 +40,15 @@ describe('availableActions', () => {
   })
 })
 
+describe('WO_STATUS dan WO_ACTIONS', () => {
+  it('status dan aksi selalu punya ikon, tidak dibedakan dari warna saja', () => {
+    for (const item of [...Object.values(WO_STATUS), ...Object.values(WO_ACTIONS)]) expect(item.icon).toMatch(/^i-lucide-/)
+  })
+})
+
 describe('getWoStatus', () => {
   it('status yang belum dikenal tetap tampil dengan teks aslinya', () => {
     expect(getWoStatus('APPROVED').label).toBe('Disetujui')
-    expect(getWoStatus('ARCHIVED')).toEqual({ label: 'ARCHIVED', color: 'neutral' })
+    expect(getWoStatus('ARCHIVED')).toMatchObject({ label: 'ARCHIVED', color: 'neutral' })
   })
 })
