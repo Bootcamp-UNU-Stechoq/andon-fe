@@ -33,6 +33,15 @@ const MAX_DELAY_MS = 30_000
 /** Kunci localStorage antrean satu sesi shift. Dihapus setelah finish shift berhasil. */
 export const queueKey = shiftSessionId => `andon.queue.${shiftSessionId}`
 
+/** Jumlah event sesi ini yang masih tersimpan di tablet, tanpa membuka Playground. */
+export function queuedCount(shiftSessionId, storage = window.localStorage) {
+  try {
+    return JSON.parse(storage.getItem(queueKey(shiftSessionId)))?.length ?? 0
+  } catch {
+    return 0
+  }
+}
+
 /** Jeda sebelum percobaan ulang ke-n: 1 s, 2 s, 4 s, 8 s, 16 s, lalu 30 s seterusnya. */
 export function retryDelay(attempt) {
   return Math.min(1000 * 2 ** attempt, MAX_DELAY_MS)

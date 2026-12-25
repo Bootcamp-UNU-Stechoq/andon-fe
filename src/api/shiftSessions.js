@@ -38,6 +38,12 @@ export async function listOpen() {
   return { rows: rows.map(toSession), meta }
 }
 
+/** Shift selesai yang dimulai pengguna ini, terbaru dulu (riwayat di halaman Operator, P12). */
+export async function listMine({ page = 1, limit = 10 } = {}) {
+  const { rows, meta } = unwrapList(await client.get('/shift-sessions', { params: { open: 'false', mine: 'true', page, limit } }))
+  return { rows: rows.map(toSession), meta }
+}
+
 /** Lapor NG (P07). Gagal 422 NG_EXCEEDS_ACTUAL bila total NG melebihi output. */
 export async function reportDefect(id, { defectId, qty, note }) {
   return unwrap(await client.post(`/shift-sessions/${id}/defects`, { defectId, qty, note }))

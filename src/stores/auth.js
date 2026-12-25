@@ -1,18 +1,13 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import * as authApi from '../api/auth'
+import { homePathFor } from '../config/home'
 import { permissionsForRole } from '../config/permissions'
 import { disconnectAll } from '../realtime/socket'
 
 // Access token disimpan agar layar kiosk dapat dipulihkan setelah reload.
 // Logout mempertahankan antrean produksi yang belum terkirim.
 const TOKEN_KEY = 'andon.token'
-
-// Halaman awal setelah login, berbeda per peran
-const HOME_BY_ROLE = {
-  Operator: '/playground',
-  Display: '/andon'
-}
 
 export const useAuthStore = defineStore('auth', () => {
   /** @type {import('vue').Ref<string | null>} */
@@ -30,7 +25,8 @@ export const useAuthStore = defineStore('auth', () => {
 
   const isAuthenticated = computed(() => token.value !== null && user.value !== null)
   const role = computed(() => user.value?.role ?? null)
-  const homePath = computed(() => HOME_BY_ROLE[role.value] ?? '/')
+  // Halaman awal setelah login, berbeda per izin
+  const homePath = computed(() => homePathFor(can))
 
   /** Halaman dan tombol memeriksa izin, bukan nama peran. */
   function can(permission) {

@@ -173,6 +173,7 @@ Start shift, finish shift, dan input NG lewat REST. Shoot dan perubahan keadaan 
 | POST | `/shift-sessions/:id/finish` | | sesi dengan `finishedAt` |
 | GET | `/shift-sessions/:id` | | sesi |
 | GET | `/shift-sessions?open=true` | | daftar sesi yang masih terbuka di mesin pengguna (P07: melanjutkan sesi) |
+| GET | `/shift-sessions?open=false&mine=true&page=&limit=` (P12) | | shift selesai yang dimulai pengguna ini, terbaru dulu, dengan `meta` halaman |
 | POST | `/shift-sessions/:id/defects` (P07) | `{ defectId, qty, note? }` | `201 { data: { id, shiftSessionId, defectId, qty, note, occurredAt, createdAt, ngTotal, defect: { id, code, name } } }` |
 
 Bentuk sesi: `{ id, workOrderId, machineId, operatorId, startedAt, finishedAt, state, stateSince, output, ng, totals, workOrder }` (`workOrder` berbentuk seperti bagian 4). `ng` = total NG; `totals` = `{ STOP, BREAK, SETUP }` detik keadaan yang **sudah selesai** (keadaan yang sedang berjalan dihitung dari `state` + `stateSince`). Keduanya dipakai Playground untuk memulihkan panel ringkasan setelah muat ulang.

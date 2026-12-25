@@ -48,7 +48,7 @@ Repo ini mengikuti brief yang **diperbarui 8 Oktober 2026** (kontrak API, realti
 17. **Sesi dipulihkan di `main.ts` sebelum router dipasang** (`auth.restore().finally(...)`), bukan di dalam guard. Guard jadi sederhana dan tidak perlu menunggu.
 18. **Server mati saat memulihkan sesi** (bukan 401): token tidak dihapus. Pengguna diarahkan ke login yang menampilkan tombol "Coba lagi" (`auth.restoreError`), sehingga tidak perlu mengetik kata sandi lagi setelah server pulih.
 19. **`logout('expired')` menyimpan alasan** di store; halaman login menampilkan "Sesi berakhir, silakan masuk lagi". Logout juga memutus semua socket, karena koneksi lama membawa token pengguna sebelumnya.
-20. **Guard tidak menambahkan `?redirect=/`.** Bila tujuan awal adalah beranda, setelah login pengguna diarahkan ke halaman awal sesuai peran (Operator ke `/playground`, Display ke `/andon`).
+20. **Guard tidak menambahkan `?redirect=/`.** Bila tujuan awal adalah beranda, setelah login pengguna diarahkan ke halaman awal sesuai peran (Operator ke `/operator` sejak P12, Display ke `/andon`).
 21. **`/forbidden` wajib login** tetapi terbuka untuk semua pengguna. **`/contoh/grafik` tanpa izin khusus**, karena hanya berisi data tiruan untuk pemateri.
 22. **Parameter `?redirect=` hanya menerima path internal** (`/…`, bukan `//…`) untuk mencegah pengalihan ke situs lain.
 23. **Menu dan hak akses halaman didefinisikan terpisah**: `config/menu.js` hanya menyembunyikan tautan, sedangkan penjaganya adalah `meta.permission` di tiap halaman. `definePage()` hanya menerima literal, jadi izin tidak bisa diambil dari satu konstanta bersama.
@@ -154,6 +154,9 @@ Repo ini mengikuti brief yang **diperbarui 8 Oktober 2026** (kontrak API, realti
 102. **Store `attention` menggantikan `approvals`**: satu sumber untuk lonceng, lencana menu, dan Beranda. Mesin bermasalah datang seketika dari `/andon`; WO menunggu dibaca lewat REST tiap menit, karena BE tidak punya event-nya.
 103. **`UError` memakai tombol di slot `#links`**, bukan `clear`: tombol bawaannya memanggil `clearError` milik Nuxt yang tidak ada di Vue biasa.
 104. **Tombol modal ada di `#footer`** dan terhubung ke form lewat atribut `form`, agar tetap terlihat saat isinya panjang.
+105. **Operator punya halaman sendiri, `/operator`**, di layout kiosk tanpa sidebar; Beranda versi Operator dihapus. Halaman ini hanya memilih pekerjaan; start shift, Shoot, dan finish tetap di `/playground`, supaya aturan antrean berada di satu tempat.
+106. **Halaman awal ditentukan izin** (`config/home.js`), bukan nama peran. Membuka `/` memakai aturan yang sama.
+107. **Riwayat shift operator tidak menampilkan OEE.** Yang tampil adalah output, NG, downtime, dan lama shift; OEE resmi tetap di laporan dan Andon.
 
 ## Paket yang sengaja ditahan (pembaruan 25 Okt 2026)
 

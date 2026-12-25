@@ -2,26 +2,22 @@
 /*
  * Beranda menurut izin, bukan nama peran:
  *   analytics:read + andon:read   ringkasan pabrik (Supervisor, Admin)
- *   production:operate            shift dan WO milik Operator
  *   selain itu                    pintasan ke menu yang boleh dibuka
+ * Operator dan Display tidak sampai ke sini: guards.js mengarahkannya ke
+ * /operator dan /andon (config/home.js).
  */
 import { computed } from 'vue'
 import { useAuthStore } from '../stores/auth'
 import { filterMenu } from '../config/menu'
 import { formatWib } from '../utils/date'
 import PageNavbar from '../components/PageNavbar.vue'
-import OperatorHome from '../components/home/OperatorHome.vue'
 import SupervisorHome from '../components/home/SupervisorHome.vue'
 
 definePage({ meta: { title: 'Beranda' } })
 
 const auth = useAuthStore()
 
-const view = computed(() => {
-  if (auth.can('analytics:read') && auth.can('andon:read')) return SupervisorHome
-  if (auth.can('production:operate')) return OperatorHome
-  return null
-})
+const isSupervisor = computed(() => auth.can('analytics:read') && auth.can('andon:read'))
 
 const shortcuts = computed(() => filterMenu(auth.can)
   .flatMap(item => item.children ?? [item])
@@ -39,7 +35,7 @@ const today = formatWib(new Date(), 'EEEE, d MMMM yyyy')
     </template>
 
     <template #body>
-      <component :is="view" v-if="view" />
+      <SupervisorHome v-if="isSupervisor" />
       <UPageGrid v-else class="sm:grid-cols-2 lg:grid-cols-3">
         <UPageCard
           v-for="item in shortcuts"

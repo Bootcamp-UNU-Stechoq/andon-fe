@@ -840,15 +840,20 @@ async function main() {
     res.json({ data: production.finishSession(session, { userId: req.user.id }) })
   })
 
-  // ?open=true: sesi yang masih terbuka di mesin pengguna (untuk melanjutkan sesi, P07)
+  // ?open=true: masih terbuka (melanjutkan sesi, P07); ?open=false: sudah diakhiri;
+  // ?mine=true: hanya yang dimulai pengguna ini (riwayat di halaman Operator, P12)
   api.get('/shift-sessions', requirePermission('production:operate'), (req, res) => {
+    const page = Math.max(1, Number(req.query.page) || 1)
+    const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 20))
     const rows = db.get('shiftSessions')
       .filter(row => req.user.machineIds.includes(row.machineId))
       .filter(row => req.query.open !== 'true' || row.finishedAt === null)
+      .filter(row => req.query.open !== 'false' || row.finishedAt !== null)
+      .filter(row => req.query.mine !== 'true' || row.operatorId === req.user.id)
       .orderBy(['startedAt'], ['desc'])
-      .take(100)
       .value()
-    res.json({ data: rows.map(production.publicSession), meta: { page: 1, limit: 100, total: rows.length } })
+    const data = rows.slice((page - 1) * limit, page * limit).map(production.publicSession)
+    res.json({ data, meta: { page, limit, total: rows.length } })
   })
 
   api.get('/shift-sessions/:id', requirePermission('production:operate'), (req, res) => {

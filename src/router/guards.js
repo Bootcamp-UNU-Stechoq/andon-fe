@@ -17,7 +17,7 @@ export function installGuards(router) {
 
     if (to.meta.public) {
       // Pengguna yang sudah login tidak perlu melihat halaman login lagi:
-      // Operator ke /playground, Display ke /andon, lainnya ke beranda
+      // Operator ke /operator, Display ke /andon, lainnya ke beranda
       if (to.path === '/login' && auth.isAuthenticated) return auth.homePath
       return true
     }
@@ -27,6 +27,9 @@ export function installGuards(router) {
       // Beranda tidak disimpan supaya tiap peran diarahkan ke halaman awalnya.
       return to.fullPath === '/' ? '/login' : { path: '/login', query: { redirect: to.fullPath } }
     }
+
+    // Beranda Operator dan Display adalah halaman khususnya, bukan ringkasan pabrik
+    if (to.path === '/' && auth.homePath !== '/') return auth.homePath
 
     if (to.meta.permission && !auth.can(to.meta.permission)) {
       return '/forbidden'

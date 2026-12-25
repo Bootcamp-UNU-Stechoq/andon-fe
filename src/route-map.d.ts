@@ -213,6 +213,13 @@ declare module 'vue-router/auto-routes' {
       Record<never, never>,
       | never
     >,
+    '/operator': RouteRecordInfo<
+      '/operator',
+      '/operator',
+      Record<never, never>,
+      Record<never, never>,
+      | never
+    >,
     '/plans/upload': RouteRecordInfo<
       '/plans/upload',
       '/plans/upload',
@@ -457,6 +464,14 @@ declare module 'vue-router/auto-routes' {
     'src/pages/masterdata/users.vue': {
       routes:
         | '/masterdata/users'
+      views:
+        | never
+      pathParamNames:
+        | never
+    }
+    'src/pages/operator.vue': {
+      routes:
+        | '/operator'
       views:
         | never
       pathParamNames:

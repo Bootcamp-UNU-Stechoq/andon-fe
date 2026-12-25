@@ -16,7 +16,7 @@ import KioskClock from '../components/KioskClock.vue'
 //     <ConnectionBadge :connected="connected" size="xl" />
 //   </Teleport>
 //
-// meta.back: tujuan tombol kembali (bawaan beranda).
+// meta.back: tujuan tombol kembali (bawaan beranda); false = tanpa tombol.
 //
 // Kaidah layar sentuh:
 //   - tombol minimal size="xl" dengan tinggi sentuh ≥ 64 px (kelas min-h-16)
@@ -37,6 +37,7 @@ const { isSupported, isFullscreen, toggle } = useFullscreen(document.documentEle
     <header class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-default px-3 py-2 sm:px-6 sm:py-3">
       <div class="flex min-w-0 items-center gap-2 sm:gap-3">
         <UButton
+          v-if="back"
           :to="back"
           icon="i-lucide-arrow-left"
           size="xl"

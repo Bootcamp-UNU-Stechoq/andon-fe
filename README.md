@@ -67,7 +67,7 @@ Halaman `/contoh/*` dan `/latihan/*` hanya ada saat `pnpm dev`, tidak ikut `pnpm
 
 | URL | Pola | Izin | Pertemuan |
 | --- | --- | --- | --- |
-| `/` | Beranda sesuai izin. Supervisor dan Admin: produksi hari ini, hal yang perlu tindakan (mesin berhenti, shift lupa ditutup, WO menunggu), keadaan mesin, OEE 7 hari. Operator: shift berjalan dan WO siap | login | P12 |
+| `/` | Beranda sesuai izin. Supervisor dan Admin: produksi hari ini, hal yang perlu tindakan (mesin berhenti, shift lupa ditutup, WO menunggu), keadaan mesin, OEE 7 hari. Operator diarahkan ke `/operator`, Display ke `/andon` | login | P12 |
 | `/login` | UAuthForm + Zod, error dari API, kembali ke `?redirect=` | publik | P05 |
 | `/masterdata/{machines,items,abnormalities,production-setups,defects,roles}` | Daftar, cari, filter status, serta tambah, ubah, dan nonaktifkan untuk Admin | `masterdata:read` | P05 |
 | `/masterdata/users` | Daftar dan kelola pengguna, NIK, peran, dan penugasan mesin | `user:read` | P05 |
@@ -78,6 +78,7 @@ Halaman `/contoh/*` dan `/latihan/*` hanya ada saat `pnpm dev`, tidak ikut `pnpm
 | `/plans/upload` | Unggah rencana bulanan bertahap (`UStepper`): pilih berkas atau unduh templat, periksa per baris, simpan; simpan terkunci bila ada baris bermasalah | `workorder:write` | P06 |
 | `/work-orders` | Daftar WO, tambah draft manual, badge status, aksi sesuai status dan izin, `ReasonModal` untuk tolak/batal, bentuk WO dari rencana, ajukan/setujui banyak WO sekaligus (P12) | `workorder:read` | P06 |
 | `/work-orders/1` | Detail WO, riwayat status, dan akhiri paksa shift (P12) | `workorder:read` | P06 |
+| `/operator` | Halaman awal Operator di layout kiosk: satu kartu per mesin berisi shift berjalan (lanjutkan) dan WO yang siap (pilih), penanda catatan yang belum terkirim di tablet, dan riwayat shift sendiri | `production:operate` | P12 |
 | `/playground` | Operator Playground di layout kiosk: pilih WO atau lanjutkan shift terbuka, start shift, Shoot dan auto-shoot lewat antrean, abnormality/break/dandori (`ReasonPicker`), input NG (`NgModal`), panel ringkasan, finish shift terkunci selama antrean belum kosong; `?debug=1` menampilkan panel debug | `production:operate` | P06–P07 |
 | `/andon/MC-01` | Layar Andon di layout kiosk: identitas produk, CT aktual vs rencana, output, status + abnormality, grafik Planning, tabel KPI per jam, total downtime, banner "Data tidak mutakhir"/"Playground terputus", peringatan lini 30 detik; keadaan penuh lalu perubahan lewat `/andon`; `?debug=1` menampilkan latensi | `andon:read` | P09 |
 | `/andon`, `/andon/semua` | Papan seluruh mesin yang bergerak seketika; `/andon/semua` untuk TV di layout kiosk | `andon:read` | P12 |
@@ -148,7 +149,8 @@ src/
     analytics/        ReportPanel, ReportFilterBar, DateRangeFilter, KpiGrid + KpiCard, ExportMenu, DrilldownSlideover, OeeBreakdown
     KioskClock.vue    jam WIB di bilah layout kiosk
     andon/            LiveBanner, HourlyTable, serta OverviewBoard dan MachineCard (papan seluruh mesin)
-    home/             SupervisorHome dan OperatorHome (Beranda)
+    home/             SupervisorHome (Beranda)
+    operator/         OperatorMachineCard dan OperatorShiftHistory (halaman Operator)
     ForceFinishModal.vue  akhiri paksa shift: waktu selesai dan alasan
     ChangePasswordModal.vue, PasswordInput.vue   ganti kata sandi; input dengan tombol lihat
     StatusBadge.vue   keadaan mesin: warna + ikon + teks, durasi berjalan dan "Menunggu server" (P07)
@@ -170,6 +172,7 @@ src/
     useScreenAwake.js layar tablet dan TV tidak padam
     usePlanningOption.js  opsi ECharts grafik Planning (segmen per baris, garis teiji)
   config/
+    home.js           halaman awal menurut izin
     menu.js           menu sidebar dan izin yang dibutuhkan
     permissions.js    peta peran → izin (cadangan bila /auth/me tidak mengirim izin)
     machineStatus.js  keadaan mesin → label, warna, ikon
@@ -193,6 +196,7 @@ src/
     date.js           UTC → WIB, shift lintas tengah malam, tanggal produksi
     format.js         angka, persen dari pecahan, durasi, pcs
     shiftSummary.js   ringkasan shift Playground (tampilan operator, bukan OEE resmi)
+    operatorBoard.js  menyusun shift dan WO per mesin untuk halaman Operator
     andonView.js      warna CT dan baris tabel KPI per jam layar Andon
     formErrors.js     ApiError → error field UForm
     export.js         ekspor tabel ke xlsx

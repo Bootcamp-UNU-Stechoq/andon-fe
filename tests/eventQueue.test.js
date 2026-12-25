@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { createQueue, retryDelay } from '../src/composables/useEventQueue'
+import { createQueue, queuedCount, queueKey, retryDelay } from '../src/composables/useEventQueue'
 
 // localStorage tiruan berbasis Map
 function fakeStorage() {
@@ -217,5 +217,15 @@ describe('createQueue', () => {
     await vi.waitFor(() => expect(seen).toHaveLength(2))
 
     expect(seen).toEqual([['shoot', 1, 1], ['state', 0, 0]])
+  })
+})
+
+describe('queuedCount', () => {
+  const storageWith = value => ({ getItem: key => (key === queueKey(7) ? value : null) })
+
+  it('jumlah event tersimpan; kosong atau rusak dihitung 0', () => {
+    expect(queuedCount(7, storageWith('[{},{}]'))).toBe(2)
+    expect(queuedCount(8, storageWith('[{},{}]'))).toBe(0)
+    expect(queuedCount(7, storageWith('rusak'))).toBe(0)
   })
 })

@@ -23,7 +23,7 @@
  * Panel debug: tambahkan ?debug=1 di alamat.
  */
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useNow } from '@vueuse/core'
 import * as shiftSessionsApi from '../api/shiftSessions'
 import * as workOrdersApi from '../api/workOrders'
@@ -36,11 +36,12 @@ import { formatDateOnly } from '../utils/date'
 import { formatDuration, formatNumber } from '../utils/format'
 import LoadError from '../components/LoadError.vue'
 
-definePage({ meta: { title: 'Operator Playground', layout: 'kiosk', permission: 'production:operate' } })
+definePage({ meta: { title: 'Operator Playground', layout: 'kiosk', back: '/operator', permission: 'production:operate' } })
 
 const toast = useToast()
 useScreenAwake() // tablet tidak terkunci di tengah shift
 const route = useRoute()
+const router = useRouter()
 
 // Sesi berjalan disimpan di tablet agar muat ulang (bahkan saat BE tidak bisa
 // dihubungi) tidak kehilangan shift. Dihapus setelah finish.
@@ -401,7 +402,21 @@ function burst(count) {
 onMounted(async () => {
   loadMasterdata()
   const saved = readSaved()
-  if (!saved?.id) return loadWorkOrders()
+
+  // Datang dari halaman Operator: ?session=ID melanjutkan shift itu, ?wo=ID
+  // memilih work order itu. Keduanya dihapus dari alamat agar muat ulang
+  // kembali memakai sesi yang tersimpan di tablet.
+  const { session: sessionId, wo: woId, ...query } = route.query
+  if (sessionId || woId) await router.replace({ query })
+  const otherSession = sessionId && Number(sessionId) !== saved?.id
+
+  if (!saved?.id || otherSession || woId) {
+    await loadWorkOrders()
+    const open = openSessions.value.find(row => row.id === Number(sessionId))
+    if (open) resumeSession(open)
+    else if (workOrders.value.some(wo => wo.id === Number(woId))) selectedWoId.value = Number(woId)
+    return
+  }
 
   // Tampilkan dulu dari tablet (berjalan walau BE tidak dapat dihubungi),
   // lalu pastikan ke BE bahwa sesi itu masih terbuka. Angka terkini datang

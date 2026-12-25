@@ -8,6 +8,8 @@ import ChangePasswordModal from './ChangePasswordModal.vue'
 
 defineProps<{
   collapsed?: boolean
+  // 'xl' untuk layar sentuh (layout kiosk)
+  size?: 'md' | 'xl'
 }>()
 
 // emitAuto: 'auto' tetap terbaca sebagai pilihan "Ikuti perangkat", bukan hasilnya
@@ -84,9 +86,11 @@ const items = computed<DropdownMenuItem[][]>(() => ([[{
       :aria-label="`Menu akun ${user.name}`"
       color="neutral"
       variant="ghost"
+      :size="size"
       block
       :square="collapsed"
       class="data-[state=open]:bg-elevated"
+      :class="size === 'xl' ? 'min-h-16 min-w-16 justify-center' : ''"
       :ui="{
         trailingIcon: 'text-dimmed'
       }"
