@@ -3,7 +3,7 @@
   "rewrites": [
     {
       "source": "/api/:path*",
-      "destination": "https://GANTI-HOST-BE/api/:path*"
+      "destination": "https://andon-be.vercel.app/api/:path*"
     },
     {
       "source": "/(.*)",
